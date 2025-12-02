@@ -1,0 +1,95 @@
+package db
+
+import (
+	"database/sql"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	_ "modernc.org/sqlite"
+)
+
+var DB *sql.DB
+
+// InitDB initializes the SQLite database
+func InitDB() (*sql.DB, error) {
+	// Create data directory if it doesn't exist
+	homeDir, err := os.UserHomeDir()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get home directory: %w", err)
+	}
+
+	dataDir := filepath.Join(homeDir, ".data-entry-app")
+	if err := os.MkdirAll(dataDir, 0755); err != nil {
+		return nil, fmt.Errorf("failed to create data directory: %w", err)
+	}
+
+	dbPath := filepath.Join(dataDir, "data.db")
+
+	// Open database
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to open database: %w", err)
+	}
+
+	// Test connection
+	if err := db.Ping(); err != nil {
+		return nil, fmt.Errorf("failed to ping database: %w", err)
+	}
+
+	// Create tables
+	if err := createTables(db); err != nil {
+		return nil, fmt.Errorf("failed to create tables: %w", err)
+	}
+
+	DB = db
+	return db, nil
+}
+
+func createTables(db *sql.DB) error {
+	schemaTable := `
+	CREATE TABLE IF NOT EXISTS schemas (
+		id TEXT PRIMARY KEY,
+		name TEXT NOT NULL UNIQUE,
+		schema TEXT NOT NULL,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		version INTEGER DEFAULT 1
+	);`
+
+	objectsTable := `
+	CREATE TABLE IF NOT EXISTS objects (
+		id TEXT PRIMARY KEY,
+		schema_id TEXT NOT NULL,
+		data TEXT NOT NULL,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		deleted_at DATETIME,
+		version INTEGER DEFAULT 1,
+		FOREIGN KEY (schema_id) REFERENCES schemas(id) ON DELETE RESTRICT
+	);`
+
+	indexes := []string{
+		`CREATE INDEX IF NOT EXISTS idx_objects_schema_id ON objects(schema_id);`,
+		`CREATE INDEX IF NOT EXISTS idx_objects_created_at ON objects(created_at);`,
+		`CREATE INDEX IF NOT EXISTS idx_objects_deleted_at ON objects(deleted_at);`,
+	}
+
+	// Execute schema creation
+	if _, err := db.Exec(schemaTable); err != nil {
+		return fmt.Errorf("failed to create schemas table: %w", err)
+	}
+
+	if _, err := db.Exec(objectsTable); err != nil {
+		return fmt.Errorf("failed to create objects table: %w", err)
+	}
+
+	// Create indexes
+	for _, idx := range indexes {
+		if _, err := db.Exec(idx); err != nil {
+			return fmt.Errorf("failed to create index: %w", err)
+		}
+	}
+
+	return nil
+}

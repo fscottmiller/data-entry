@@ -1,0 +1,30 @@
+# Executable 
+data-entry-app
+
+# Binaries and build artifacts
+data-entry-app
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+bin/
+
+# Dependency and tooling caches
+vendor/
+.cache/
+
+# Coverage
+coverage.*
+*.coverprofile
+
+# Local environment and editor cruft
+.env
+.env.*
+!.env.example
+*.local
+.DS_Store
+.idea/
+.vscode/
