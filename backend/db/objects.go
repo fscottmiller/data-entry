@@ -42,19 +42,17 @@ func GetObject(id string) (*models.Object, error) {
 	object := &models.Object{}
 
 	query := `
-		SELECT id, schema_id, data, created_at, updated_at, deleted_at, version
+		SELECT id, schema_id, data, created_at, updated_at, version
 		FROM objects
 		WHERE id = ? AND deleted_at IS NULL
 	`
 
-	var deletedAt sql.NullTime
 	err := DB.QueryRow(query, id).Scan(
 		&object.ID,
 		&object.SchemaID,
 		&object.Data,
 		&object.CreatedAt,
 		&object.UpdatedAt,
-		&deletedAt,
 		&object.Version,
 	)
 
@@ -65,17 +63,13 @@ func GetObject(id string) (*models.Object, error) {
 		return nil, fmt.Errorf("failed to get object: %w", err)
 	}
 
-	if deletedAt.Valid {
-		object.DeletedAt = &deletedAt.Time
-	}
-
 	return object, nil
 }
 
 // ListObjects retrieves all objects, optionally filtered by schema
 func ListObjects(schemaID string) ([]models.Object, error) {
 	query := `
-		SELECT id, schema_id, data, created_at, updated_at, deleted_at, version
+		SELECT id, schema_id, data, created_at, updated_at, version
 		FROM objects
 		WHERE deleted_at IS NULL
 	`
@@ -97,7 +91,6 @@ func ListObjects(schemaID string) ([]models.Object, error) {
 	var objects []models.Object
 	for rows.Next() {
 		var object models.Object
-		var deletedAt sql.NullTime
 
 		err := rows.Scan(
 			&object.ID,
@@ -105,15 +98,10 @@ func ListObjects(schemaID string) ([]models.Object, error) {
 			&object.Data,
 			&object.CreatedAt,
 			&object.UpdatedAt,
-			&deletedAt,
 			&object.Version,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan object: %w", err)
-		}
-
-		if deletedAt.Valid {
-			object.DeletedAt = &deletedAt.Time
 		}
 
 		objects = append(objects, object)
