@@ -358,7 +358,7 @@ interface FieldRendererProps {
 // x-ordered: Array ordering
 {
   "type": "array",
-  "x-ordered": true  // Show drag handles
+  "x-ordered": true  // Show ▲/▼ reorder buttons
 }
 ```
 
@@ -382,7 +382,7 @@ interface NestedArrayFieldProps {
 - Display array items
 - Add new item button
 - Delete item button per entry
-- Drag-and-drop reordering (if x-ordered: true)
+- ▲/▼ buttons reorder items unless `x-ordered` is false.
 - Inline editing
 - Support nested objects within array
 
@@ -390,54 +390,17 @@ interface NestedArrayFieldProps {
 ```
 Sets:
 ┌────────────────────────────────────┐
-│ ≡ Set 1                        [✕] │
+│ ▲/▼ Set 1                      [✕] │
 │   Reps: [10]  Weight: [135]        │
 └────────────────────────────────────┘
 ┌────────────────────────────────────┐
-│ ≡ Set 2                        [✕] │
+│ ▲/▼ Set 2                      [✕] │
 │   Reps: [8]   Weight: [155]        │
 └────────────────────────────────────┘
 [+ Add Set]
 ```
 
-**Implementation**:
-```typescript
-import { useSortable } from '@dnd-kit/sortable';
-
-function NestedArrayField({ items, onChange }) {
-  const addItem = () => {
-    onChange([...items, createEmptyItem()]);
-  };
-
-  const removeItem = (index) => {
-    onChange(items.filter((_, i) => i !== index));
-  };
-
-  const reorderItems = (oldIndex, newIndex) => {
-    const newItems = arrayMove(items, oldIndex, newIndex);
-    onChange(newItems);
-  };
-
-  return (
-    <div>
-      {items.map((item, index) => (
-        <SortableItem
-          key={index}
-          index={index}
-          item={item}
-          onRemove={() => removeItem(index)}
-          onChange={(newItem) => {
-            const newItems = [...items];
-            newItems[index] = newItem;
-            onChange(newItems);
-          }}
-        />
-      ))}
-      <button onClick={addItem}>+ Add</button>
-    </div>
-  );
-}
-```
+The ▲ button is disabled for the first item, and ▼ is disabled for the last item.
 
 #### ReferenceField
 

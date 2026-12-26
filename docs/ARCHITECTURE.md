@@ -144,7 +144,6 @@ Backend Scans All Objects → Search JSON for Object ID
 | **Axios** | HTTP client | Promise-based, interceptors, better error handling |
 | **AJV** | JSON Schema validation | Fast, standard-compliant, same validation as backend |
 | **React Hook Form** | Form management | Performance, minimal re-renders, validation integration |
-| **dnd-kit** | Drag and drop | Modern, accessible, TypeScript support |
 
 ## Directory Structure
 
