@@ -65,35 +65,6 @@ func GetSchema(id string) (*models.Schema, error) {
 	return schema, nil
 }
 
-// GetSchemaByName retrieves a schema by name
-func GetSchemaByName(name string) (*models.Schema, error) {
-	schema := &models.Schema{}
-
-	query := `
-		SELECT id, name, schema, created_at, updated_at, version
-		FROM schemas
-		WHERE name = ?
-	`
-
-	err := DB.QueryRow(query, name).Scan(
-		&schema.ID,
-		&schema.Name,
-		&schema.Schema,
-		&schema.CreatedAt,
-		&schema.UpdatedAt,
-		&schema.Version,
-	)
-
-	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("schema not found")
-	}
-	if err != nil {
-		return nil, fmt.Errorf("failed to get schema: %w", err)
-	}
-
-	return schema, nil
-}
-
 // ListSchemas retrieves all schemas
 func ListSchemas() ([]models.Schema, error) {
 	query := `
