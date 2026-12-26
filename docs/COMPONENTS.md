@@ -557,19 +557,6 @@ export const validationAPI = { validate };
 export const importExportAPI = { exportData, importData, exportDB, importDB };
 ```
 
-### Validation Service
-
-**Location**: `src/services/validation.ts`
-
-**Exports**:
-```typescript
-// AJV instance
-export default ajv;
-
-// Validate function
-export function validateData(schema, data): ValidationResult;
-```
-
 ## Styling Approach
 
 ### CSS Organization

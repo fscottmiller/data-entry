@@ -283,7 +283,7 @@ Fields designed for future multi-device sync:
 
 All data in `objects.data` must validate against the corresponding schema:
 
-1. Client validates with AJV (JSON Schema validator)
+1. The object editor checks required fields before submitting
 2. Server validates with santhosh-tekuri/jsonschema
 3. Validation errors prevent insert/update
 
