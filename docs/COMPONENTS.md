@@ -547,14 +547,9 @@ if (!isValid) {
 
 **Exports**:
 ```typescript
-// Axios instance
-export default api;
-
 // Grouped APIs
 export const schemaAPI = { list, get, create, update, delete };
 export const objectAPI = { list, get, create, update, delete };
-export const validationAPI = { validate };
-export const importExportAPI = { exportData, importData, exportDB, importDB };
 ```
 
 ### Validation Service
