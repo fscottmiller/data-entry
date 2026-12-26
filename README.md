@@ -537,7 +537,6 @@ Perfect for learning modern full-stack development!
 - [React](https://react.dev/) - UI library
 - [Vite](https://vitejs.dev/) - Build tool
 - [TanStack Query](https://tanstack.com/query) - Data fetching
-- [AJV](https://ajv.js.org/) - JSON Schema validator
 
 ## Contact
 
