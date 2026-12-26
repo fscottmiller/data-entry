@@ -1,7 +1,7 @@
 import axios from 'axios';
 import type { APIResponse } from '../types/api';
 import type { Schema, SchemaInput } from '../types/schema';
-import type { DataObject, ObjectInput, ReferenceList } from '../types/object';
+import type { DataObject, ObjectInput } from '../types/object';
 
 const API_BASE_URL = 'http://localhost:8080/api';
 
@@ -19,11 +19,6 @@ export const schemaAPI = {
     return response.data.data || [];
   },
 
-  get: async (id: string): Promise<Schema> => {
-    const response = await api.get<APIResponse<Schema>>(`/schemas/${id}`);
-    return response.data.data;
-  },
-
   create: async (input: SchemaInput): Promise<Schema> => {
     const response = await api.post<APIResponse<Schema>>('/schemas', input);
     return response.data.data;
@@ -37,11 +32,6 @@ export const schemaAPI = {
   delete: async (id: string): Promise<void> => {
     await api.delete(`/schemas/${id}`);
   },
-
-  getObjects: async (id: string): Promise<DataObject[]> => {
-    const response = await api.get<APIResponse<DataObject[]>>(`/schemas/${id}/objects`);
-    return response.data.data || [];
-  },
 };
 
 // Object API
@@ -50,11 +40,6 @@ export const objectAPI = {
     const params = schemaId ? { schema_id: schemaId } : {};
     const response = await api.get<APIResponse<DataObject[]>>('/objects', { params });
     return response.data.data || [];
-  },
-
-  get: async (id: string): Promise<DataObject> => {
-    const response = await api.get<APIResponse<DataObject>>(`/objects/${id}`);
-    return response.data.data;
   },
 
   create: async (input: ObjectInput): Promise<DataObject> => {
@@ -69,10 +54,5 @@ export const objectAPI = {
 
   delete: async (id: string): Promise<void> => {
     await api.delete(`/objects/${id}`);
-  },
-
-  getReferences: async (id: string): Promise<ReferenceList> => {
-    const response = await api.get<APIResponse<ReferenceList>>(`/objects/${id}/references`);
-    return response.data.data;
   },
 };

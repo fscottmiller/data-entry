@@ -35,8 +35,7 @@ The Data Entry Application is a flexible, schema-driven data management system t
 │  └── React Context/Hooks (UI state)                         │
 │                                                               │
 │  Services                                                     │
-│  ├── API Client (Axios)                                      │
-│  └── Validation (AJV - JSON Schema)                         │
+│  └── API Client (Axios)                                      │
 └─────────────────────────────────────────────────────────────┘
                               │
                               │ HTTP/REST
@@ -87,7 +86,7 @@ The Data Entry Application is a flexible, schema-driven data management system t
 ### Creating an Object
 
 ```
-User Input → DynamicForm Component → Validation (AJV)
+User Input → DynamicForm Component → Required Field Checks
     ↓
 API Request (POST /api/objects)
     ↓
@@ -142,9 +141,7 @@ Backend Scans All Objects → Search JSON for Object ID
 | **React Router** | Routing | Standard React routing solution |
 | **TanStack Query** | Server state | Caching, background updates, optimistic updates |
 | **Axios** | HTTP client | Promise-based, interceptors, better error handling |
-| **AJV** | JSON Schema validation | Fast, standard-compliant, same validation as backend |
 | **React Hook Form** | Form management | Performance, minimal re-renders, validation integration |
-| **dnd-kit** | Drag and drop | Modern, accessible, TypeScript support |
 
 ## Directory Structure
 
@@ -179,8 +176,7 @@ data-entry-app/
 │   │   │   ├── useSchemas.ts      # Schema React Query hooks
 │   │   │   └── useObjects.ts      # Object React Query hooks
 │   │   ├── services/
-│   │   │   ├── api.ts             # API client
-│   │   │   └── validation.ts      # Client-side validation
+│   │   │   └── api.ts             # API client
 │   │   ├── types/
 │   │   │   ├── schema.ts          # Schema TypeScript types
 │   │   │   ├── object.ts          # Object TypeScript types
