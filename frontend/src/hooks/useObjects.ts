@@ -9,14 +9,6 @@ export const useObjects = (schemaId?: string) => {
   });
 };
 
-export const useObject = (id: string) => {
-  return useQuery({
-    queryKey: ['objects', id],
-    queryFn: () => objectAPI.get(id),
-    enabled: !!id,
-  });
-};
-
 export const useCreateObject = () => {
   const queryClient = useQueryClient();
 
@@ -55,13 +47,5 @@ export const useDeleteObject = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['objects'] });
     },
-  });
-};
-
-export const useObjectReferences = (id: string) => {
-  return useQuery({
-    queryKey: ['objects', id, 'references'],
-    queryFn: () => objectAPI.getReferences(id),
-    enabled: !!id,
   });
 };

@@ -9,14 +9,6 @@ export const useSchemas = () => {
   });
 };
 
-export const useSchema = (id: string) => {
-  return useQuery({
-    queryKey: ['schemas', id],
-    queryFn: () => schemaAPI.get(id),
-    enabled: !!id,
-  });
-};
-
 export const useCreateSchema = () => {
   const queryClient = useQueryClient();
 
@@ -49,13 +41,5 @@ export const useDeleteSchema = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['schemas'] });
     },
-  });
-};
-
-export const useSchemaObjects = (schemaId: string) => {
-  return useQuery({
-    queryKey: ['schemas', schemaId, 'objects'],
-    queryFn: () => schemaAPI.getObjects(schemaId),
-    enabled: !!schemaId,
   });
 };

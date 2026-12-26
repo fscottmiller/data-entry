@@ -493,15 +493,11 @@ function ReferenceField({ schemaName, displayField, value, onChange }) {
 ```typescript
 // Query hooks
 useSchemas() // List all
-useSchema(id) // Get one
 
 // Mutation hooks
 useCreateSchema()
 useUpdateSchema()
 useDeleteSchema()
-
-// Related
-useSchemaObjects(schemaId)
 ```
 
 ### useObjects
@@ -514,8 +510,6 @@ useSchemaObjects(schemaId)
 ```typescript
 // Query hooks
 useObjects(schemaId?) // List all or filtered
-useObject(id) // Get one
-useObjectReferences(id) // Get references
 
 // Mutation hooks
 useCreateObject()
@@ -551,8 +545,8 @@ if (!isValid) {
 export default api;
 
 // Grouped APIs
-export const schemaAPI = { list, get, create, update, delete };
-export const objectAPI = { list, get, create, update, delete };
+export const schemaAPI = { list, create, update, delete };
+export const objectAPI = { list, create, update, delete };
 export const validationAPI = { validate };
 export const importExportAPI = { exportData, importData, exportDB, importDB };
 ```
