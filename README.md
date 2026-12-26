@@ -228,7 +228,6 @@ Sets:
 - Vite (build tool)
 - TanStack Query (data fetching)
 - React Hook Form (forms)
-- dnd-kit (drag and drop)
 
 ### Database Design
 
@@ -343,7 +342,7 @@ The application supports custom `x-` properties for enhanced functionality:
       "x-ref": "Exercise",           // Reference to Exercise schema
       "x-display-field": "name"       // Show 'name' field in dropdown
     },
-    "x-ordered": false,               // Unordered set (no drag handles)
+    "x-ordered": false,               // Unordered set (no reorder buttons)
     "x-inline-form": true             // Show inline add forms
   }
 }
@@ -538,7 +537,6 @@ Perfect for learning modern full-stack development!
 - [React](https://react.dev/) - UI library
 - [Vite](https://vitejs.dev/) - Build tool
 - [TanStack Query](https://tanstack.com/query) - Data fetching
-- [dnd-kit](https://dndkit.com/) - Drag and drop
 
 ## Contact
 

@@ -142,7 +142,6 @@ Backend Scans All Objects → Search JSON for Object ID
 | **TanStack Query** | Server state | Caching, background updates, optimistic updates |
 | **Axios** | HTTP client | Promise-based, interceptors, better error handling |
 | **React Hook Form** | Form management | Performance, minimal re-renders, validation integration |
-| **dnd-kit** | Drag and drop | Modern, accessible, TypeScript support |
 
 ## Directory Structure
 
