@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Go 1.25.4 or newer.
+- Go 1.26.12 or newer.
 - Node.js 22.12 or newer on a supported release line (CI uses Node 22).
 - Bash and `lsof` for the start/stop/status scripts.
 

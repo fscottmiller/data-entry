@@ -11,7 +11,7 @@ Define data structures with JSON Schema and enter records through generated form
 
 ## Quick start
 
-Install Go 1.25.4+ and Node.js 22.12+ on a supported release line.
+Install Go 1.26.12+ and Node.js 22.12+ on a supported release line.
 
 ```sh
 (cd frontend && npm ci)
