@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -142,6 +143,23 @@ func TestEmbeddedFrontend(t *testing.T) {
 	code, raw := do(t, app, "GET", "/vite.svg", "")
 	if code != fiber.StatusOK || !strings.Contains(string(raw), "<svg") {
 		t.Errorf("GET /vite.svg: expected an embedded SVG, got %d %s", code, raw)
+	}
+	assets, err := fs.Glob(frontendFS, "dist/frontend/assets/*.js")
+	if err != nil || len(assets) == 0 {
+		t.Fatalf("expected embedded JavaScript assets, got %v: %v", assets, err)
+	}
+	asset, err := frontendFS.ReadFile(assets[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	assetPath := strings.TrimPrefix(assets[0], "dist/frontend")
+	if code, raw := do(t, app, "GET", assetPath, ""); code != fiber.StatusOK || string(raw) != string(asset) {
+		t.Errorf("GET %s: expected the embedded asset, got status %d", assetPath, code)
+	}
+	for _, method := range []string{"GET", "HEAD"} {
+		if code, raw := do(t, app, method, "/assets/missing.js", ""); code != fiber.StatusNotFound || string(raw) == string(index) {
+			t.Errorf("%s /assets/missing.js: expected 404 without index.html, got %d", method, code)
+		}
 	}
 	for _, path := range []string{"/api", "/api/unknown", "/API/unknown"} {
 		code, raw := do(t, app, "GET", path, "")
@@ -287,15 +305,24 @@ func TestDeleteSchemaWithSoftDeletedObject(t *testing.T) {
 	if code != fiber.StatusCreated {
 		t.Fatalf("create object: got %d, want 201", code)
 	}
+	assertConflict := func() {
+		t.Helper()
+		code, raw := do(t, app, "DELETE", "/api/schemas/"+schemaID, "")
+		var response apiResponse
+		if code != fiber.StatusConflict || json.Unmarshal(raw, &response) != nil ||
+			response.Error == nil || response.Error.Code != "CONFLICT" ||
+			response.Error.Message != "Cannot delete schema because objects still use it" {
+			t.Fatalf("delete referenced schema: expected clean JSON 409, got %d %s", code, raw)
+		}
+	}
+	assertConflict()
 	if code, raw := do(t, app, "DELETE", "/api/objects/"+objectID, ""); code != fiber.StatusOK {
 		t.Fatalf("delete object: %d %s", code, raw)
 	}
 	if count(t, app, "/api/schemas/"+schemaID+"/objects") != 0 {
 		t.Fatal("expected no active objects")
 	}
-	if code, raw := do(t, app, "DELETE", "/api/schemas/"+schemaID, ""); code != fiber.StatusBadRequest {
-		t.Fatalf("delete referenced schema: got %d %s, want 400", code, raw)
-	}
+	assertConflict()
 	var kept int
 	err := db.DB.QueryRow(`
 		SELECT count(*) FROM objects o JOIN schemas s ON o.schema_id = s.id
@@ -303,6 +330,17 @@ func TestDeleteSchemaWithSoftDeletedObject(t *testing.T) {
 	`, objectID, schemaID).Scan(&kept)
 	if err != nil || kept != 1 {
 		t.Fatalf("expected the soft-deleted object and its schema to remain, got %d: %v", kept, err)
+	}
+}
+
+func TestDeleteUnusedSchema(t *testing.T) {
+	app := setup(t)
+	path := "/api/schemas/" + createSchema(t, app)
+	if code, raw := do(t, app, "DELETE", path, ""); code != fiber.StatusOK {
+		t.Fatalf("delete unused schema: got %d %s, want 200", code, raw)
+	}
+	if code, raw := do(t, app, "DELETE", path, ""); code != fiber.StatusNotFound {
+		t.Fatalf("delete missing schema: got %d %s, want 404", code, raw)
 	}
 }
 

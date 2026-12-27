@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useCreateSchema, useUpdateSchema } from '../../hooks/useSchemas';
+import { getAPIError } from '../../services/api';
 import type { Schema } from '../../types/schema';
 
 interface SchemaEditorProps {
@@ -52,8 +53,8 @@ export default function SchemaEditor({ schema, onClose }: SchemaEditorProps) {
         await createSchema.mutateAsync({ name, schema: schemaText });
       }
       onClose();
-    } catch (err: any) {
-      setError(err.response?.data?.error?.message || 'Failed to save schema');
+    } catch (err) {
+      setError(getAPIError(err)?.message || 'Failed to save schema');
     }
   };
 

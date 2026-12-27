@@ -124,6 +124,9 @@ func DeleteSchema(c *fiber.Ctx) error {
 
 	err := db.DeleteSchema(id)
 	if err != nil {
+		if errors.Is(err, db.ErrSchemaInUse) {
+			return fiber.NewError(fiber.StatusConflict, "Cannot delete schema because objects still use it")
+		}
 		if errors.Is(err, db.ErrNotFound) {
 			return c.Status(fiber.StatusNotFound).JSON(models.NewErrorResponse(
 				"NOT_FOUND",
@@ -131,9 +134,9 @@ func DeleteSchema(c *fiber.Ctx) error {
 				nil,
 			))
 		}
-		return c.Status(fiber.StatusBadRequest).JSON(models.NewErrorResponse(
-			"DELETE_FAILED",
-			err.Error(),
+		return c.Status(fiber.StatusInternalServerError).JSON(models.NewErrorResponse(
+			"DATABASE_ERROR",
+			"Failed to delete schema",
 			nil,
 		))
 	}

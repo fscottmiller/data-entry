@@ -1,10 +1,18 @@
 package handlers
 
 import (
+	"data-entry-app/db"
 	"data-entry-app/models"
 
 	"github.com/gofiber/fiber/v2"
 )
+
+func databaseError(c *fiber.Ctx, err error, errorCode, message string) error {
+	if db.IsForeignKeyError(err) {
+		return fiber.NewError(fiber.StatusConflict, "The referenced schema no longer exists")
+	}
+	return c.Status(fiber.StatusInternalServerError).JSON(models.NewErrorResponse(errorCode, message, nil))
+}
 
 // ErrorHandler is the custom error handler for Fiber
 func ErrorHandler(c *fiber.Ctx, err error) error {

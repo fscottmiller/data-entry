@@ -12,3 +12,10 @@ export interface ObjectInput {
   schema_id: string;
   data: string;
 }
+
+export type FormValue = string | number | boolean | null | undefined | FormData | FormValue[];
+export type FormData = { [field: string]: FormValue };
+
+export function isFormData(value: FormValue): value is FormData {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}

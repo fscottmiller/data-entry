@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { useSchemas } from '../../hooks/useSchemas';
 import { useCreateObject, useUpdateObject } from '../../hooks/useObjects';
 import DynamicForm from '../forms/DynamicForm';
-import type { DataObject } from '../../types/object';
-import type { ParsedSchema } from '../../types/schema';
+import { getAPIError } from '../../services/api';
+import { isFormData, type DataObject, type FormData, type FormValue } from '../../types/object';
+import type { JSONSchema, JSONSchemaObject } from '../../types/schema';
 
 interface ObjectEditorProps {
   object?: DataObject | null;
@@ -23,12 +24,14 @@ export default function ObjectEditor({ object, schemaId, onClose }: ObjectEditor
 
   const selectedSchema = schemas?.find((s) => s.id === selectedSchemaId);
 
-  let parsedSchema: ParsedSchema | null = null;
-  let initialData: any = null;
+  let parsedSchema: JSONSchemaObject | undefined;
+  let initialData: FormData | undefined;
 
   if (selectedSchema) {
     try {
-      parsedSchema = JSON.parse(selectedSchema.schema);
+      const schema: JSONSchema = JSON.parse(selectedSchema.schema);
+      if (schema === true) parsedSchema = {};
+      else if (schema && typeof schema === 'object') parsedSchema = schema;
     } catch (e) {
       console.error('Failed to parse schema:', e);
     }
@@ -36,13 +39,14 @@ export default function ObjectEditor({ object, schemaId, onClose }: ObjectEditor
 
   if (object) {
     try {
-      initialData = JSON.parse(object.data);
+      const data: FormValue = JSON.parse(object.data);
+      if (isFormData(data)) initialData = data;
     } catch (e) {
       console.error('Failed to parse object data:', e);
     }
   }
 
-  const handleSubmit = async (data: any) => {
+  const handleSubmit = async (data: FormData) => {
     setError(null);
 
     if (!selectedSchemaId) {
@@ -70,13 +74,14 @@ export default function ObjectEditor({ object, schemaId, onClose }: ObjectEditor
         });
       }
       onClose();
-    } catch (err: any) {
-      const errorMessage = err.response?.data?.error?.message || 'Failed to save object';
-      const errorDetails = err.response?.data?.error?.details;
+    } catch (err) {
+      const apiError = getAPIError(err);
+      const errorMessage = apiError?.message || 'Failed to save object';
+      const errorDetails = apiError?.details;
 
       if (errorDetails && errorDetails.length > 0) {
         const detailsText = errorDetails
-          .map((d: any) => `${d.field}: ${d.message}`)
+          .map((d) => `${d.field}: ${d.message}`)
           .join('\n');
         setError(`${errorMessage}\n\n${detailsText}`);
       } else {

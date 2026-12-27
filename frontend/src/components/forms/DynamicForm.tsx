@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import FieldRenderer from './FieldRenderer';
-import type { ParsedSchema } from '../../types/schema';
+import type { FormData, FormValue } from '../../types/object';
+import type { JSONSchemaObject } from '../../types/schema';
 
 interface DynamicFormProps {
-  schema: ParsedSchema;
-  initialData?: any;
-  onSubmit: (data: any) => void;
+  schema: JSONSchemaObject;
+  initialData?: FormData;
+  onSubmit: (data: FormData) => void;
   onCancel?: () => void;
   isSubmitting?: boolean;
 }
@@ -17,11 +18,11 @@ export default function DynamicForm({
   onCancel,
   isSubmitting = false,
 }: DynamicFormProps) {
-  const [formData, setFormData] = useState<any>(initialData || {});
+  const [formData, setFormData] = useState<FormData>(initialData ?? {});
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const handleFieldChange = (fieldName: string, value: any) => {
-    setFormData((prev: any) => ({
+  const handleFieldChange = (fieldName: string, value: FormValue) => {
+    setFormData((prev) => ({
       ...prev,
       [fieldName]: value,
     }));
