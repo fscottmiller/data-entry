@@ -156,7 +156,8 @@ POST /api/schemas
 **Error Responses:**
 - `400 BAD_REQUEST`: Invalid request format
 - `400 INVALID_SCHEMA`: Schema is not valid JSON
-- `500 DATABASE_ERROR`: Database error (e.g., duplicate name)
+- `409 CONFLICT`: Schema name already exists
+- `500 DATABASE_ERROR`: Database error
 
 ### Update Schema
 
@@ -201,6 +202,7 @@ PUT /api/schemas/:id
 **Error Responses:**
 - `404 NOT_FOUND`: Schema does not exist
 - `400 INVALID_SCHEMA`: Schema is not valid JSON
+- `409 CONFLICT`: Another schema already uses that name
 
 ### Delete Schema
 
@@ -226,7 +228,7 @@ DELETE /api/schemas/:id
 
 **Error Responses:**
 - `404 NOT_FOUND`: Schema does not exist
-- `400 DELETE_FAILED`: Schema has objects (cannot delete)
+- `400 DELETE_FAILED`: Schema is referenced by objects, even if they are soft-deleted
 
 ### Get Schema Objects
 

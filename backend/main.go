@@ -3,11 +3,16 @@ package main
 import (
 	"data-entry-app/db"
 	"data-entry-app/handlers"
+	"embed"
+	"io/fs"
 	"log"
 	"net"
+	"net/http"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
+	"github.com/gofiber/fiber/v2/middleware/filesystem"
 	"github.com/gofiber/fiber/v2/middleware/logger"
 	"github.com/gofiber/fiber/v2/middleware/recover"
 )
@@ -28,20 +33,24 @@ func main() {
 	}
 }
 
-// devOrigin is the Vite dev server, the only browser origin allowed to call the API.
+//go:embed all:dist
+var frontendFS embed.FS
+
+// devOrigin is the Vite dev server, allowed to call the API cross-origin.
 const devOrigin = "http://localhost:5173"
 
 // localOnly blocks cross-site requests (CSRF via simple form/multipart POSTs, which
 // CORS does not stop) and DNS-rebinding requests whose Host is not loopback.
 func localOnly(c *fiber.Ctx) error {
-	host := string(c.Request().Host())
+	requestHost := string(c.Request().Host())
+	host := requestHost
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
 	}
 	if host != "localhost" && host != "127.0.0.1" {
 		return fiber.NewError(fiber.StatusForbidden, "Forbidden host")
 	}
-	if origin := c.Get(fiber.HeaderOrigin); origin != "" && origin != devOrigin {
+	if origin := c.Get(fiber.HeaderOrigin); origin != "" && origin != devOrigin && origin != "http://"+requestHost {
 		return fiber.NewError(fiber.StatusForbidden, "Forbidden origin")
 	}
 	return c.Next()
@@ -89,6 +98,21 @@ func newApp() *fiber.App {
 	api.Get("/export", handlers.ExportDatabase)
 	api.Post("/import", handlers.ImportDatabase)
 	api.Get("/export/db", handlers.ExportDBFile)
+
+	if _, err := fs.Stat(frontendFS, "dist/frontend/index.html"); err == nil {
+		frontend, err := fs.Sub(frontendFS, "dist/frontend")
+		if err != nil {
+			panic(err)
+		}
+		app.Use("/", filesystem.New(filesystem.Config{
+			Root:         http.FS(frontend),
+			NotFoundFile: "index.html",
+			Next: func(c *fiber.Ctx) bool {
+				path := strings.ToLower(c.Path())
+				return path == "/api" || strings.HasPrefix(path, "/api/")
+			},
+		}))
+	}
 
 	return app
 }
