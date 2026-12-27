@@ -83,11 +83,7 @@ func CreateObject(c *fiber.Ctx) error {
 
 	object, err := db.CreateObject(input)
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(models.NewErrorResponse(
-			"DATABASE_ERROR",
-			"Failed to create object",
-			nil,
-		))
+		return databaseError(c, err, "DATABASE_ERROR", "Failed to create object")
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(models.NewSuccessResponse(object))
@@ -143,11 +139,7 @@ func UpdateObject(c *fiber.Ctx) error {
 		))
 	}
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(models.NewErrorResponse(
-			"DATABASE_ERROR",
-			"Failed to update object",
-			nil,
-		))
+		return databaseError(c, err, "DATABASE_ERROR", "Failed to update object")
 	}
 
 	return c.JSON(models.NewSuccessResponse(object))
@@ -256,11 +248,7 @@ func ImportDatabase(c *fiber.Ctx) error {
 		))
 	}
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(models.NewErrorResponse(
-			"IMPORT_ERROR",
-			"Failed to import database",
-			nil,
-		))
+		return databaseError(c, err, "IMPORT_ERROR", "Failed to import database")
 	}
 
 	return c.JSON(models.NewSuccessResponse(map[string]interface{}{

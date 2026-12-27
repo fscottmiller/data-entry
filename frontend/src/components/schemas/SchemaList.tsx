@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useSchemas, useDeleteSchema } from '../../hooks/useSchemas';
 import SchemaEditor from './SchemaEditor';
+import { getAPIError } from '../../services/api';
 import type { Schema } from '../../types/schema';
 
 export default function SchemaList() {
@@ -19,8 +20,8 @@ export default function SchemaList() {
     try {
       await deleteSchema.mutateAsync(id);
       setShowDeleteConfirm(null);
-    } catch (error: any) {
-      alert(error.response?.data?.error?.message || 'Failed to delete schema');
+    } catch (error) {
+      alert(getAPIError(error)?.message || 'Failed to delete schema');
     }
   };
 

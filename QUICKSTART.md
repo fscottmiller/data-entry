@@ -1,10 +1,13 @@
 # Quick Start Guide
 
-## 🚀 Get Started in 30 Seconds
+## Get started
 
 ### 1. Start the Application
 
+Install Go and Node.js as described in the [development guide](docs/DEVELOPMENT.md). From the repository root:
+
 ```bash
+(cd frontend && npm ci)
 scripts/start-dev.sh
 ```
 
@@ -60,7 +63,7 @@ scripts/stop-dev.sh
 # Build for production
 scripts/build.sh
 
-# Reset database
+# Reset database (stop the backend first)
 scripts/reset-db.sh
 ```
 
@@ -135,7 +138,10 @@ scripts/start-dev.sh
 
 ### Database Issues
 
+To reset the database, stop the backend first. The script prompts before making a backup and deleting the database.
+
 ```bash
+scripts/stop-dev.sh
 scripts/reset-db.sh
 ```
 

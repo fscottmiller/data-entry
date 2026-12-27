@@ -29,10 +29,11 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
-      - name: Build frontend
+      - name: Check and build frontend
         working-directory: frontend
         run: |
           npm ci
+          npm run lint
           npx tsc -b
           npx vite build
       - name: Check backend

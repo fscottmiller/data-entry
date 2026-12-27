@@ -3,7 +3,8 @@ import { useParams } from 'react-router-dom';
 import { useObjects, useDeleteObject } from '../../hooks/useObjects';
 import { useSchemas } from '../../hooks/useSchemas';
 import ObjectEditor from './ObjectEditor';
-import type { DataObject } from '../../types/object';
+import { getAPIError } from '../../services/api';
+import { isFormData, type DataObject, type FormValue } from '../../types/object';
 
 export default function ObjectList() {
   const { schemaId } = useParams<{ schemaId?: string }>();
@@ -24,8 +25,8 @@ export default function ObjectList() {
     try {
       await deleteObject.mutateAsync(id);
       setShowDeleteConfirm(null);
-    } catch (error: any) {
-      alert(error.response?.data?.error?.message || 'Failed to delete object');
+    } catch (error) {
+      alert(getAPIError(error)?.message || 'Failed to delete object');
     }
   };
 
@@ -41,7 +42,8 @@ export default function ObjectList() {
 
   const getObjectPreview = (object: DataObject) => {
     try {
-      const data = JSON.parse(object.data);
+      const data: FormValue = JSON.parse(object.data);
+      if (!isFormData(data)) return object.id;
       // Try to find a display field (name, title, etc.)
       const displayField = data.name || data.title || data.label || object.id;
       return String(displayField);

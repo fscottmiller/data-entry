@@ -5,19 +5,21 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
-	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
 )
 
 // ErrConflict is returned when a schema name already exists.
 var ErrConflict = errors.New("schema name already exists")
 
+// ErrSchemaInUse is returned when objects still use a schema.
+var ErrSchemaInUse = errors.New("schema in use")
+
 func schemaWriteError(err error) error {
-	var sqliteErr *sqlite.Error
-	if errors.As(err, &sqliteErr) && sqliteErr.Code() == sqlite3.SQLITE_CONSTRAINT_UNIQUE {
+	if sqliteErrorCode(err) == sqlite3.SQLITE_CONSTRAINT_UNIQUE {
 		return ErrConflict
 	}
 	return err
@@ -151,19 +153,14 @@ func UpdateSchema(id string, input models.SchemaInput) (*models.Schema, error) {
 
 // DeleteSchema deletes a schema
 func DeleteSchema(id string) error {
-	// Check if there are objects using this schema
-	count, err := CountObjectsBySchema(id)
-	if err != nil {
-		return err
-	}
-
-	if count > 0 {
-		return fmt.Errorf("cannot delete schema: %d objects are using this schema", count)
-	}
-
 	query := `DELETE FROM schemas WHERE id = ?`
 	result, err := DB.Exec(query, id)
 	if err != nil {
+		// SQLite reports ON DELETE RESTRICT as a trigger constraint.
+		if IsForeignKeyError(err) || (sqliteErrorCode(err) == sqlite3.SQLITE_CONSTRAINT_TRIGGER &&
+			strings.Contains(err.Error(), "FOREIGN KEY constraint failed")) {
+			return ErrSchemaInUse
+		}
 		return fmt.Errorf("failed to delete schema: %w", err)
 	}
 
@@ -177,15 +174,4 @@ func DeleteSchema(id string) error {
 	}
 
 	return nil
-}
-
-// CountObjectsBySchema counts objects using a schema
-func CountObjectsBySchema(schemaID string) (int, error) {
-	var count int
-	query := `SELECT COUNT(*) FROM objects WHERE schema_id = ? AND deleted_at IS NULL`
-	err := DB.QueryRow(query, schemaID).Scan(&count)
-	if err != nil {
-		return 0, fmt.Errorf("failed to count objects: %w", err)
-	}
-	return count, nil
 }

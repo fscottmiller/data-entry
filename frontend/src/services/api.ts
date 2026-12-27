@@ -1,5 +1,5 @@
 import axios from 'axios';
-import type { APIResponse } from '../types/api';
+import type { APIError, APIResponse } from '../types/api';
 import type { Schema, SchemaInput } from '../types/schema';
 import type { DataObject, ObjectInput } from '../types/object';
 
@@ -11,6 +11,10 @@ const api = axios.create({
     'Content-Type': 'application/json',
   },
 });
+
+export function getAPIError(error: unknown): APIError | null {
+  return axios.isAxiosError<APIResponse<unknown>>(error) ? error.response?.data?.error ?? null : null;
+}
 
 // Schema API
 export const schemaAPI = {

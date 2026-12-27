@@ -1,10 +1,12 @@
 import NestedArrayField from './NestedArrayField';
+import { isFormData, type FormValue } from '../../types/object';
+import type { JSONSchema } from '../../types/schema';
 
 interface FieldRendererProps {
   name: string;
-  schema: any;
-  value: any;
-  onChange: (value: any) => void;
+  schema: JSONSchema;
+  value: FormValue;
+  onChange: (value: FormValue) => void;
   required?: boolean;
   error?: string;
 }
@@ -17,9 +19,9 @@ export default function FieldRenderer({
   required = false,
   error,
 }: FieldRendererProps) {
-  const type = schema.type;
-  const format = schema.format;
-  const title = schema.title || name;
+  const field = typeof schema === 'boolean' ? {} : schema;
+  const { type, format } = field;
+  const title = field.title || name;
 
   // Handle array type
   if (type === 'array') {
@@ -31,8 +33,8 @@ export default function FieldRenderer({
         </label>
         <NestedArrayField
           name={name}
-          schema={schema}
-          items={value || []}
+          schema={field}
+          items={Array.isArray(value) ? value : []}
           onChange={onChange}
         />
         {error && <div className="error" style={{ marginTop: '0.5rem' }}>{error}</div>}
@@ -42,8 +44,9 @@ export default function FieldRenderer({
 
   // Handle object type (nested object)
   if (type === 'object') {
-    const properties = schema.properties || {};
-    const objectRequired = schema.required || [];
+    const properties = field.properties || {};
+    const objectRequired = field.required || [];
+    const objectValue = isFormData(value) ? value : {};
 
     return (
       <div className="form-group" style={{ border: '1px solid #333', padding: '1rem', borderRadius: '4px', marginBottom: '1rem' }}>
@@ -51,15 +54,15 @@ export default function FieldRenderer({
           {title}
           {required && ' *'}
         </label>
-        {Object.entries(properties).map(([fieldName, fieldSchema]: [string, any]) => (
+        {Object.entries(properties).map(([fieldName, fieldSchema]) => (
           <FieldRenderer
             key={fieldName}
             name={fieldName}
             schema={fieldSchema}
-            value={value?.[fieldName]}
+            value={objectValue[fieldName]}
             onChange={(fieldValue) => {
               onChange({
-                ...(value || {}),
+                ...objectValue,
                 [fieldName]: fieldValue,
               });
             }}
@@ -73,6 +76,7 @@ export default function FieldRenderer({
 
   // Handle string type
   if (type === 'string') {
+    const stringValue = typeof value === 'string' ? value : '';
     // Date input
     if (format === 'date') {
       return (
@@ -84,7 +88,7 @@ export default function FieldRenderer({
           <input
             id={name}
             type="date"
-            value={value || ''}
+            value={stringValue}
             onChange={(e) => onChange(e.target.value)}
             required={required}
           />
@@ -104,7 +108,7 @@ export default function FieldRenderer({
           <input
             id={name}
             type="datetime-local"
-            value={value || ''}
+            value={stringValue}
             onChange={(e) => onChange(e.target.value)}
             required={required}
           />
@@ -114,7 +118,7 @@ export default function FieldRenderer({
     }
 
     // Enum (dropdown)
-    if (schema.enum) {
+    if (field.enum) {
       return (
         <div className="form-group">
           <label htmlFor={name}>
@@ -123,7 +127,7 @@ export default function FieldRenderer({
           </label>
           <select
             id={name}
-            value={value || ''}
+            value={stringValue}
             onChange={(e) => onChange(e.target.value)}
             required={required}
             style={{
@@ -136,7 +140,7 @@ export default function FieldRenderer({
             }}
           >
             <option value="">Select...</option>
-            {schema.enum.map((option: string) => (
+            {field.enum.filter((option) => typeof option === 'string').map((option) => (
               <option key={option} value={option}>
                 {option}
               </option>
@@ -157,12 +161,12 @@ export default function FieldRenderer({
         <input
           id={name}
           type="text"
-          value={value || ''}
+          value={stringValue}
           onChange={(e) => onChange(e.target.value)}
           required={required}
-          minLength={schema.minLength}
-          maxLength={schema.maxLength}
-          pattern={schema.pattern}
+          minLength={field.minLength}
+          maxLength={field.maxLength}
+          pattern={field.pattern}
         />
         {error && <div className="error">{error}</div>}
       </div>
@@ -180,14 +184,14 @@ export default function FieldRenderer({
         <input
           id={name}
           type="number"
-          value={value ?? ''}
+          value={typeof value === 'number' ? value : ''}
           onChange={(e) => {
             const val = e.target.value;
             onChange(val === '' ? undefined : type === 'integer' ? parseInt(val, 10) : parseFloat(val));
           }}
           required={required}
-          min={schema.minimum}
-          max={schema.maximum}
+          min={field.minimum}
+          max={field.maximum}
           step={type === 'integer' ? 1 : 'any'}
         />
         {error && <div className="error">{error}</div>}
@@ -202,7 +206,7 @@ export default function FieldRenderer({
         <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <input
             type="checkbox"
-            checked={value || false}
+            checked={value === true}
             onChange={(e) => onChange(e.target.checked)}
           />
           {title}
@@ -217,7 +221,7 @@ export default function FieldRenderer({
   return (
     <div className="form-group">
       <label>{title}</label>
-      <div className="error">Unsupported field type: {type}</div>
+      <div className="error">Unsupported field type: {Array.isArray(type) ? type.join(', ') : type}</div>
     </div>
   );
 }

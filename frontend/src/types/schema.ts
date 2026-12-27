@@ -12,12 +12,25 @@ export interface SchemaInput {
   schema: string;
 }
 
-export interface ParsedSchema {
+export type JSONSchema = boolean | JSONSchemaObject;
+
+type SchemaType = 'array' | 'boolean' | 'integer' | 'null' | 'number' | 'object' | 'string';
+
+export interface JSONSchemaObject {
   $schema?: string;
-  type: string;
+  type?: SchemaType | SchemaType[];
   title?: string;
-  properties?: Record<string, any>;
+  format?: string;
+  properties?: Record<string, JSONSchema>;
   required?: string[];
-  definitions?: Record<string, any>;
-  [key: string]: any;
+  definitions?: Record<string, JSONSchema>;
+  items?: JSONSchema | JSONSchema[];
+  enum?: unknown[];
+  minLength?: number;
+  maxLength?: number;
+  pattern?: string;
+  minimum?: number;
+  maximum?: number;
+  'x-ordered'?: boolean;
+  [keyword: string]: unknown;
 }

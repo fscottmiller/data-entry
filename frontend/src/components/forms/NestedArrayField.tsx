@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import FieldRenderer from './FieldRenderer';
+import { isFormData, type FormValue } from '../../types/object';
+import type { JSONSchema, JSONSchemaObject } from '../../types/schema';
 
 interface NestedArrayFieldProps {
   name: string;
-  schema: any;
-  items: any[];
-  onChange: (items: any[]) => void;
+  schema: JSONSchemaObject;
+  items: FormValue[];
+  onChange: (items: FormValue[]) => void;
 }
 
 export default function NestedArrayField({
@@ -16,7 +18,7 @@ export default function NestedArrayField({
 }: NestedArrayFieldProps) {
   const [expandedItems, setExpandedItems] = useState<Set<number>>(new Set());
 
-  const itemSchema = schema.items || { type: 'string' };
+  const itemSchema: JSONSchema = Array.isArray(schema.items) ? {} : schema.items ?? { type: 'string' };
   const isOrdered = schema['x-ordered'] !== false; // Default to true
 
   const addItem = () => {
@@ -35,7 +37,7 @@ export default function NestedArrayField({
     });
   };
 
-  const updateItem = (index: number, value: any) => {
+  const updateItem = (index: number, value: FormValue) => {
     const newItems = [...items];
     newItems[index] = value;
     onChange(newItems);
@@ -61,7 +63,8 @@ export default function NestedArrayField({
     });
   };
 
-  const getDefaultValue = (schema: any): any => {
+  const getDefaultValue = (schema: JSONSchema): FormValue => {
+    if (typeof schema === 'boolean') return null;
     switch (schema.type) {
       case 'string':
         return '';
@@ -72,22 +75,17 @@ export default function NestedArrayField({
         return false;
       case 'array':
         return [];
-      case 'object': {
-        const obj: any = {};
-        if (schema.properties) {
-          Object.keys(schema.properties).forEach((key) => {
-            obj[key] = getDefaultValue(schema.properties[key]);
-          });
-        }
-        return obj;
-      }
+      case 'object':
+        return Object.fromEntries(Object.entries(schema.properties ?? {}).map(
+          ([key, property]) => [key, getDefaultValue(property)]
+        ));
       default:
         return null;
     }
   };
 
-  const getItemLabel = (item: any, index: number): string => {
-    if (itemSchema.type === 'object' && itemSchema.properties) {
+  const getItemLabel = (item: FormValue, index: number): string => {
+    if (isFormData(item) && typeof itemSchema !== 'boolean' && itemSchema.type === 'object' && itemSchema.properties) {
       // Try to find a display field
       const displayField = Object.keys(itemSchema.properties).find(
         (key) => ['name', 'title', 'label'].includes(key.toLowerCase())

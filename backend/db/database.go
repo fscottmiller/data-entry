@@ -7,7 +7,8 @@ import (
 	"os"
 	"path/filepath"
 
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 var DB *sql.DB
@@ -20,6 +21,19 @@ var ErrNotFound = errors.New("not found")
 
 // ErrInvalidImport is returned when import data is incomplete or inconsistent.
 var ErrInvalidImport = errors.New("invalid import")
+
+// IsForeignKeyError reports whether SQLite rejected a foreign key violation.
+func IsForeignKeyError(err error) bool {
+	return sqliteErrorCode(err) == sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY
+}
+
+func sqliteErrorCode(err error) int {
+	var sqliteErr *sqlite.Error
+	if errors.As(err, &sqliteErr) {
+		return sqliteErr.Code()
+	}
+	return 0
+}
 
 // InitDB initializes the SQLite database
 func InitDB() (*sql.DB, error) {

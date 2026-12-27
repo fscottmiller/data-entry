@@ -104,14 +104,22 @@ func newApp() *fiber.App {
 		if err != nil {
 			panic(err)
 		}
+		root := http.FS(frontend)
+		isAPIPath := func(c *fiber.Ctx) bool {
+			path := strings.ToLower(c.Path())
+			return path == "/api" || strings.HasPrefix(path, "/api/")
+		}
 		app.Use("/", filesystem.New(filesystem.Config{
-			Root:         http.FS(frontend),
-			NotFoundFile: "index.html",
-			Next: func(c *fiber.Ctx) bool {
-				path := strings.ToLower(c.Path())
-				return path == "/api" || strings.HasPrefix(path, "/api/")
-			},
+			Root: root,
+			Next: isAPIPath,
 		}))
+		app.Use(func(c *fiber.Ctx) error {
+			if (c.Method() != fiber.MethodGet && c.Method() != fiber.MethodHead) ||
+				isAPIPath(c) || strings.HasPrefix(strings.ToLower(c.Path()), "/assets/") {
+				return c.Next()
+			}
+			return filesystem.SendFile(c, root, "/index.html")
+		})
 	}
 
 	return app

@@ -8,7 +8,7 @@ http://localhost:8080/api
 
 ## Response Format
 
-All API responses follow a consistent format:
+JSON API responses use the envelope below. The SQLite file download returns a binary response.
 
 ### Success Response
 
@@ -45,12 +45,15 @@ All API responses follow a consistent format:
 
 | Code | Description |
 |------|-------------|
-| `BAD_REQUEST` | Invalid request format or parameters |
+| `INVALID_REQUEST` | Invalid request body |
 | `NOT_FOUND` | Resource not found |
 | `VALIDATION_ERROR` | Data validation failed |
 | `VALIDATION_FAILED` | JSON Schema validation failed |
 | `DATABASE_ERROR` | Database operation failed |
 | `INVALID_SCHEMA` | Invalid JSON Schema format |
+| `SCHEMA_NOT_FOUND` | Referenced schema does not exist at lookup |
+| `CONFLICT` | Duplicate schema name or foreign-key constraint violation |
+| `INVALID_IMPORT` | Incomplete or inconsistent import data |
 | `DELETE_FAILED` | Unable to delete (e.g., has references) |
 | `IMPORT_ERROR` | Import operation failed |
 | `EXPORT_ERROR` | Export operation failed |
@@ -154,8 +157,8 @@ POST /api/schemas
 ```
 
 **Error Responses:**
-- `400 BAD_REQUEST`: Invalid request format
-- `400 INVALID_SCHEMA`: Schema is not valid JSON
+- `400 INVALID_REQUEST`: Invalid request body
+- `400 INVALID_SCHEMA`: Name is empty or schema cannot be compiled
 - `409 CONFLICT`: Schema name already exists
 - `500 DATABASE_ERROR`: Database error
 
@@ -197,11 +200,12 @@ PUT /api/schemas/:id
 
 **Notes:**
 - Version number is automatically incremented
-- Schema migration logic (future enhancement) will be triggered here
+- Existing objects are not migrated or revalidated on schema update. Subsequent object writes validate against the current schema.
 
 **Error Responses:**
 - `404 NOT_FOUND`: Schema does not exist
-- `400 INVALID_SCHEMA`: Schema is not valid JSON
+- `400 INVALID_REQUEST`: Invalid request body
+- `400 INVALID_SCHEMA`: Name is empty or schema cannot be compiled
 - `409 CONFLICT`: Another schema already uses that name
 
 ### Delete Schema
@@ -228,7 +232,7 @@ DELETE /api/schemas/:id
 
 **Error Responses:**
 - `404 NOT_FOUND`: Schema does not exist
-- `400 DELETE_FAILED`: Schema is referenced by objects, even if they are soft-deleted
+- `409 CONFLICT`: Cannot delete schema because objects still use it (including soft-deleted objects)
 
 ### Get Schema Objects
 
@@ -239,7 +243,7 @@ GET /api/schemas/:id/objects
 **Parameters:**
 - `id` (path): Schema UUID
 
-**Description:** Returns all objects that use this schema.
+**Description:** Returns all non-deleted objects that use this schema.
 
 **Response:**
 
@@ -290,7 +294,6 @@ GET /api/objects
       "data": "{\"name\":\"Monday Workout\",\"date\":\"2025-11-25\",\"sets\":[{\"reps\":10,\"weight\":135}]}",
       "created_at": "2025-11-25T10:00:00Z",
       "updated_at": "2025-11-25T10:00:00Z",
-      "deleted_at": null,
       "version": 1
     }
   ],
@@ -319,7 +322,6 @@ GET /api/objects/:id
     "data": "{\"name\":\"Monday Workout\",\"date\":\"2025-11-25\",\"sets\":[{\"reps\":10,\"weight\":135}]}",
     "created_at": "2025-11-25T10:00:00Z",
     "updated_at": "2025-11-25T10:00:00Z",
-    "deleted_at": null,
     "version": 1
   },
   "error": null,
@@ -360,7 +362,6 @@ POST /api/objects
     "data": "{...}",
     "created_at": "2025-11-25T10:00:00Z",
     "updated_at": "2025-11-25T10:00:00Z",
-    "deleted_at": null,
     "version": 1
   },
   "error": null,
@@ -369,8 +370,9 @@ POST /api/objects
 ```
 
 **Error Responses:**
-- `400 BAD_REQUEST`: Invalid request format
+- `400 INVALID_REQUEST`: Invalid request body
 - `404 SCHEMA_NOT_FOUND`: Schema does not exist
+- `409 CONFLICT`: Referenced schema was removed before the object could be saved
 - `422 VALIDATION_FAILED`: Data does not match schema
 
 **Example Validation Error:**
@@ -422,7 +424,6 @@ PUT /api/objects/:id
     "data": "{...}",
     "created_at": "2025-11-25T10:00:00Z",
     "updated_at": "2025-11-25T11:00:00Z",
-    "deleted_at": null,
     "version": 2
   },
   "error": null,
@@ -434,7 +435,10 @@ PUT /api/objects/:id
 - Version number is automatically incremented
 
 **Error Responses:**
+- `400 INVALID_REQUEST`: Invalid request body
 - `404 NOT_FOUND`: Object does not exist
+- `404 SCHEMA_NOT_FOUND`: Schema does not exist
+- `409 CONFLICT`: Referenced schema was removed before the object could be saved
 - `422 VALIDATION_FAILED`: Data does not match schema
 
 ### Delete Object
@@ -489,7 +493,7 @@ GET /api/objects/:id/references
 **Parameters:**
 - `id` (path): Object UUID
 
-**Description:** Returns all objects that reference this object.
+**Description:** Lists matching object ID strings found in the JSON data of other non-deleted objects, with one entry per matching field path.
 
 **Response:**
 
@@ -586,7 +590,7 @@ POST /api/validate
 GET /api/export
 ```
 
-**Description:** Exports all schemas and objects as JSON.
+**Description:** Exports all schemas and non-deleted objects as JSON.
 
 **Response:**
 
@@ -611,7 +615,6 @@ GET /api/export
         "data": "{...}",
         "created_at": "2025-11-25T10:00:00Z",
         "updated_at": "2025-11-25T10:00:00Z",
-        "deleted_at": null,
         "version": 1
       }
     ],
@@ -628,7 +631,7 @@ GET /api/export
 POST /api/import
 ```
 
-**Description:** Atomically imports schemas and objects from JSON. Skips items that already exist (by ID), so re-importing is safe. Accepts either the raw payload below or the full response saved from `GET /api/export`.
+**Description:** Atomically imports schemas and objects from JSON. Skips conflicting rows (schema ID or name, or object ID). Accepts either the raw payload below or the full response saved from `GET /api/export`.
 
 **Request Body:**
 
@@ -639,7 +642,7 @@ POST /api/import
 }
 ```
 
-Every schema needs an `id`, a `name` and a compilable JSON Schema; every object needs an `id`, an existing `schema_id` (in the database or the same payload) and valid JSON `data`. Otherwise nothing is imported.
+Every schema needs an `id`, a non-empty `name` and a compilable JSON Schema; every object needs an `id`, an existing `schema_id` (in the database or inserted from the same payload) and valid JSON `data`. Import does not validate objects against their schemas. If an input check fails, nothing is imported.
 
 **Response:**
 
@@ -687,23 +690,17 @@ There is no upload endpoint: replacing the live SQLite file under a running serv
 | 200 | Success |
 | 201 | Created |
 | 400 | Bad Request |
+| 403 | Forbidden |
 | 404 | Not Found |
+| 409 | Conflict |
 | 422 | Unprocessable Entity (validation failed) |
 | 500 | Internal Server Error |
 
 ---
 
-## Rate Limiting
+## Local access
 
-Currently not implemented. Future enhancement.
-
----
-
-## Authentication
-
-Currently not implemented. Future enhancement for multi-user support.
-
-Instead, the server listens on `127.0.0.1` only and returns `403` for requests whose `Host` is not `localhost`/`127.0.0.1` or whose `Origin` is not the dev frontend (`http://localhost:5173`). This blocks LAN access, cross-site request forgery and DNS rebinding.
+There is no authentication or rate limiting. The server listens on `127.0.0.1` only. It returns `403` for hosts other than `localhost` or `127.0.0.1`, and for Origin headers that are neither the request's own origin nor the dev frontend (`http://localhost:5173`).
 
 ---
 
