@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 )
@@ -225,6 +226,68 @@ func TestConcurrentWritesSucceed(t *testing.T) {
 	}
 }
 
+func TestConcurrentUpdatesIncrementVersions(t *testing.T) {
+	app := setup(t)
+	schemaID := createSchema(t, app)
+	code, objectID := createObject(t, app, schemaID, "initial")
+	if code != fiber.StatusCreated {
+		t.Fatalf("create object: got %d, want 201", code)
+	}
+
+	for _, tc := range []struct {
+		path string
+		body func(int) string
+	}{
+		{"/api/schemas/" + schemaID, func(i int) string {
+			return jsonBody(map[string]string{"name": fmt.Sprint(i), "schema": taskSchema})
+		}},
+		{"/api/objects/" + objectID, func(i int) string {
+			return jsonBody(map[string]string{"schema_id": schemaID, "data": jsonBody(map[string]string{"name": fmt.Sprint(i)})})
+		}},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			type record struct{ Version int }
+			const n = 32
+			start := make(chan struct{})
+			versions := make(chan int, n)
+			var wg sync.WaitGroup
+			for i := range n {
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					<-start
+					code, raw := do(t, app, "PUT", tc.path, tc.body(i))
+					if code != fiber.StatusOK {
+						t.Errorf("update: got %d %s, want 200", code, raw)
+						return
+					}
+					versions <- data[record](t, raw).Version
+				}()
+			}
+			close(start)
+			wg.Wait()
+			close(versions)
+
+			counts := make(map[int]int)
+			for version := range versions {
+				counts[version]++
+			}
+			for version := 2; version <= n+1; version++ {
+				if count := counts[version]; count != 1 {
+					t.Errorf("version %d returned %d times, want 1", version, count)
+				}
+			}
+			code, raw := do(t, app, "GET", tc.path, "")
+			if code != fiber.StatusOK {
+				t.Fatalf("read after updates: got %d %s, want 200", code, raw)
+			}
+			if version := data[record](t, raw).Version; version != n+1 {
+				t.Errorf("stored version = %d, want %d", version, n+1)
+			}
+		})
+	}
+}
+
 func TestExportImportRoundTrip(t *testing.T) {
 	app := setup(t)
 	schemaID := createSchema(t, app)
@@ -270,6 +333,39 @@ func TestImportRejectsInvalidRowsAtomically(t *testing.T) {
 	}
 	if s, o := count(t, app, "/api/schemas"), count(t, app, "/api/objects"); s != 1 || o != 0 {
 		t.Errorf("schemas=%d objects=%d after rejected imports, want 1 and 0", s, o)
+	}
+}
+
+func TestImportStoresTimestampsInUTC(t *testing.T) {
+	app := setup(t)
+	payload := `{
+		"schemas": [{"id":"s","name":"Imported","schema":"{}","created_at":"2025-01-02T03:04:05-05:00","updated_at":"2025-01-02T03:04:05-05:00"}],
+		"objects": [{"id":"o","schema_id":"s","data":"{}","created_at":"2025-01-02T03:04:05-05:00","deleted_at":"2025-01-02T03:04:05-05:00"}]
+	}`
+	if code, raw := do(t, app, "POST", "/api/import", payload); code != fiber.StatusOK {
+		t.Fatalf("import: got %d %s, want 200", code, raw)
+	}
+
+	var sc, su, oc, ou, od time.Time
+	err := db.DB.QueryRow(`
+		SELECT s.created_at, s.updated_at, o.created_at, o.updated_at, o.deleted_at
+		FROM objects o JOIN schemas s ON s.id = o.schema_id
+		WHERE o.id = ?
+	`, "o").Scan(&sc, &su, &oc, &ou, &od)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := time.Date(2025, 1, 2, 8, 4, 5, 0, time.UTC)
+	for _, got := range []time.Time{sc, su, oc, od} {
+		if got != want {
+			t.Errorf("imported timestamp = %v, want %v", got, want)
+		}
+	}
+	if ou.IsZero() || ou.Location() != time.UTC {
+		t.Errorf("default update timestamp = %v, want non-zero UTC", ou)
+	}
+	if code, raw := do(t, app, "PUT", "/api/objects/o", `{"schema_id":"s","data":"{}"}`); code != fiber.StatusNotFound {
+		t.Errorf("update deleted object: got %d %s, want 404", code, raw)
 	}
 }
 
