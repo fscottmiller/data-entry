@@ -69,7 +69,14 @@ Open http://localhost:8080. The app listens on loopback only and is intended for
 
 ## Database and backups
 
-The database is stored at `~/.data-entry-app/data.db`. For a full copy, stop the backend before copying the file. The API also supports [JSON import/export and SQLite download](docs/API.md#importexport-endpoints).
+The database is stored at `~/.data-entry-app/data.db`. Stop the backend before running either command:
+
+```sh
+./backend/data-entry-app backup /path/to/backup.db
+./backend/data-entry-app restore /path/to/backup.db
+```
+
+Backup writes a verified SQLite snapshot, replacing the destination if it exists. Restore replaces the local database only after verification. Restart the backend after the command finishes. The API also supports [JSON import/export and SQLite download](docs/API.md#importexport-endpoints).
 
 ## Documentation
 
