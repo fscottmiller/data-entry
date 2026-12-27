@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // Backup creates a verified SQLite snapshot, including committed WAL data, and
@@ -89,8 +90,15 @@ func openReadOnly(path string) (*sql.DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("resolve SQLite path: %w", err)
 	}
-	uri := url.URL{Scheme: "file", Path: filepath.ToSlash(absolute), RawQuery: "mode=ro&_pragma=busy_timeout(5000)"}
-	return sql.Open("sqlite", uri.String())
+	return sql.Open("sqlite", readOnlyURI(filepath.ToSlash(absolute)))
+}
+
+func readOnlyURI(slashPath string) string {
+	if !strings.HasPrefix(slashPath, "/") {
+		slashPath = "/" + slashPath
+	}
+	uri := url.URL{Scheme: "file", Path: slashPath, RawQuery: "mode=ro&_pragma=busy_timeout(5000)"}
+	return uri.String()
 }
 
 func verifySnapshot(ctx context.Context, path string) error {

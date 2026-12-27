@@ -9,6 +9,18 @@ import (
 	"testing"
 )
 
+func TestReadOnlyURI(t *testing.T) {
+	const query = "?mode=ro&_pragma=busy_timeout(5000)"
+	for path, want := range map[string]string{
+		"/dir/source #1.db":   "file:///dir/source%20%231.db",
+		"C:/dir/source #1.db": "file:///C:/dir/source%20%231.db",
+	} {
+		if got := readOnlyURI(path); got != want+query {
+			t.Errorf("readOnlyURI(%q) = %q, want %q", path, got, want+query)
+		}
+	}
+}
+
 func TestBackupAndRestore(t *testing.T) {
 	dir := t.TempDir()
 	source := filepath.Join(dir, "source #1.db")
