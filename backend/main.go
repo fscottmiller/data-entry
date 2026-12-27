@@ -1,13 +1,18 @@
 package main
 
 import (
+	"context"
 	"data-entry-app/db"
 	"data-entry-app/handlers"
 	"embed"
+	"errors"
+	"fmt"
 	"io/fs"
 	"log"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
@@ -18,6 +23,13 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 {
+		if err := runDatabaseCommand(context.Background(), os.Args[1:]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+
 	// Initialize database
 	database, err := db.InitDB()
 	if err != nil {
@@ -31,6 +43,23 @@ func main() {
 	if err := newApp().Listen(addr); err != nil {
 		log.Fatalf("Failed to start server: %v", err)
 	}
+}
+
+func runDatabaseCommand(ctx context.Context, args []string) error {
+	if len(args) != 2 || args[1] == "" || (args[0] != "backup" && args[0] != "restore") {
+		return errors.New("usage: data-entry-app backup <dest> | data-entry-app restore <src> (stop the server first)")
+	}
+	path, err := db.DatabasePath()
+	if err != nil {
+		return err
+	}
+	if args[0] == "backup" {
+		return db.Backup(ctx, path, args[1])
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		return fmt.Errorf("failed to create data directory: %w", err)
+	}
+	return db.Restore(ctx, args[1], path)
 }
 
 //go:embed all:dist

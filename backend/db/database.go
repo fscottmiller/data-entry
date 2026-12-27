@@ -35,20 +35,26 @@ func sqliteErrorCode(err error) int {
 	return 0
 }
 
-// InitDB initializes the SQLite database
-func InitDB() (*sql.DB, error) {
-	// Create data directory if it doesn't exist
+// DatabasePath returns the location of the application's SQLite database.
+func DatabasePath() (string, error) {
 	homeDir, err := os.UserHomeDir()
 	if err != nil {
-		return nil, fmt.Errorf("failed to get home directory: %w", err)
+		return "", fmt.Errorf("failed to get home directory: %w", err)
 	}
+	return filepath.Join(homeDir, ".data-entry-app", "data.db"), nil
+}
 
-	dataDir := filepath.Join(homeDir, ".data-entry-app")
-	if err := os.MkdirAll(dataDir, 0755); err != nil {
+// InitDB initializes the SQLite database
+func InitDB() (*sql.DB, error) {
+	path, err := DatabasePath()
+	if err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return nil, fmt.Errorf("failed to create data directory: %w", err)
 	}
 
-	Path = filepath.Join(dataDir, "data.db")
+	Path = path
 
 	// Open database
 	db, err := sql.Open("sqlite", Path+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)")
