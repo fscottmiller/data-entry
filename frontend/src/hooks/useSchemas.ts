@@ -26,9 +26,8 @@ export const useUpdateSchema = () => {
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: SchemaInput }) =>
       schemaAPI.update(id, input),
-    onSuccess: (_, variables) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['schemas'] });
-      queryClient.invalidateQueries({ queryKey: ['schemas', variables.id] });
     },
   });
 };

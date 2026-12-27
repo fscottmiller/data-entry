@@ -264,11 +264,6 @@ func findIDInJSON(data interface{}, targetID, currentPath string) []string {
 	return paths
 }
 
-// GetObjectsBySchema retrieves all objects for a specific schema
-func GetObjectsBySchema(schemaID string) ([]models.Object, error) {
-	return ListObjects(schemaID)
-}
-
 // ExportAllData exports all schemas and objects
 func ExportAllData() (*models.ExportData, error) {
 	schemas, err := ListSchemas()

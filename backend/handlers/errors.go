@@ -33,8 +33,6 @@ func ErrorHandler(c *fiber.Ctx, err error) error {
 		errorCode = "BAD_REQUEST"
 	case fiber.StatusNotFound:
 		errorCode = "NOT_FOUND"
-	case fiber.StatusUnauthorized:
-		errorCode = "UNAUTHORIZED"
 	case fiber.StatusForbidden:
 		errorCode = "FORBIDDEN"
 	case fiber.StatusConflict:

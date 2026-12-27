@@ -17,13 +17,11 @@ export type JSONSchema = boolean | JSONSchemaObject;
 type SchemaType = 'array' | 'boolean' | 'integer' | 'null' | 'number' | 'object' | 'string';
 
 export interface JSONSchemaObject {
-  $schema?: string;
   type?: SchemaType | SchemaType[];
   title?: string;
   format?: string;
   properties?: Record<string, JSONSchema>;
   required?: string[];
-  definitions?: Record<string, JSONSchema>;
   items?: JSONSchema | JSONSchema[];
   enum?: unknown[];
   minLength?: number;

@@ -52,9 +52,10 @@ JSON API responses use the envelope below. The SQLite file download returns a bi
 | `DATABASE_ERROR` | Database operation failed |
 | `INVALID_SCHEMA` | Invalid JSON Schema format |
 | `SCHEMA_NOT_FOUND` | Referenced schema does not exist at lookup |
-| `CONFLICT` | Duplicate schema name or foreign-key constraint violation |
+| `CONFLICT` | Duplicate schema name, a schema still used by objects, or a foreign-key constraint violation |
+| `DELETE_FAILED` | Object is referenced by other objects |
+| `FORBIDDEN` | Request Host or Origin is not allowed |
 | `INVALID_IMPORT` | Incomplete or inconsistent import data |
-| `SCHEMA_IN_USE` | Cannot delete a schema that objects still use (returned as `409 CONFLICT`) |
 | `IMPORT_ERROR` | Import operation failed |
 | `EXPORT_ERROR` | Export operation failed |
 | `INTERNAL_ERROR` | Unexpected server error |

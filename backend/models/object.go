@@ -17,8 +17,8 @@ type Object struct {
 
 // ObjectInput for creating/updating objects
 type ObjectInput struct {
-	SchemaID string `json:"schema_id" validate:"required"`
-	Data     string `json:"data" validate:"required"`
+	SchemaID string `json:"schema_id"`
+	Data     string `json:"data"`
 }
 
 // ObjectReference represents a reference to an object

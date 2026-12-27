@@ -14,11 +14,8 @@ export const useCreateObject = () => {
 
   return useMutation({
     mutationFn: (input: ObjectInput) => objectAPI.create(input),
-    onSuccess: (data) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['objects'] });
-      queryClient.invalidateQueries({
-        queryKey: ['schemas', data.schema_id, 'objects']
-      });
     },
   });
 };
@@ -29,12 +26,8 @@ export const useUpdateObject = () => {
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: ObjectInput }) =>
       objectAPI.update(id, input),
-    onSuccess: (data, variables) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['objects'] });
-      queryClient.invalidateQueries({ queryKey: ['objects', variables.id] });
-      queryClient.invalidateQueries({
-        queryKey: ['schemas', data.schema_id, 'objects']
-      });
     },
   });
 };

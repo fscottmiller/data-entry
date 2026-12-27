@@ -160,7 +160,7 @@ func GetSchemaObjects(c *fiber.Ctx) error {
 		))
 	}
 
-	objects, err := db.GetObjectsBySchema(id)
+	objects, err := db.ListObjects(id)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(models.NewErrorResponse(
 			"DATABASE_ERROR",
