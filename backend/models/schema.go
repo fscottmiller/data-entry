@@ -16,6 +16,6 @@ type Schema struct {
 
 // SchemaInput for creating/updating schemas
 type SchemaInput struct {
-	Name   string `json:"name" validate:"required"`
-	Schema string `json:"schema" validate:"required"`
+	Name   string `json:"name"`
+	Schema string `json:"schema"`
 }
