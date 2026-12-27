@@ -3,11 +3,25 @@ package db
 import (
 	"data-entry-app/models"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/google/uuid"
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
+
+// ErrConflict is returned when a schema name already exists.
+var ErrConflict = errors.New("schema name already exists")
+
+func schemaWriteError(err error) error {
+	var sqliteErr *sqlite.Error
+	if errors.As(err, &sqliteErr) && sqliteErr.Code() == sqlite3.SQLITE_CONSTRAINT_UNIQUE {
+		return ErrConflict
+	}
+	return err
+}
 
 // CreateSchema creates a new schema
 func CreateSchema(input models.SchemaInput) (*models.Schema, error) {
@@ -30,7 +44,7 @@ func CreateSchema(input models.SchemaInput) (*models.Schema, error) {
 
 	_, err := DB.Exec(query, schema.ID, schema.Name, schema.Schema, schema.CreatedAt, schema.UpdatedAt, schema.Version)
 	if err != nil {
-		return nil, fmt.Errorf("failed to insert schema: %w", err)
+		return nil, fmt.Errorf("failed to insert schema: %w", schemaWriteError(err))
 	}
 
 	return schema, nil
@@ -129,7 +143,7 @@ func UpdateSchema(id string, input models.SchemaInput) (*models.Schema, error) {
 
 	_, err = DB.Exec(query, schema.Name, schema.Schema, schema.UpdatedAt, schema.Version, id)
 	if err != nil {
-		return nil, fmt.Errorf("failed to update schema: %w", err)
+		return nil, fmt.Errorf("failed to update schema: %w", schemaWriteError(err))
 	}
 
 	return schema, nil

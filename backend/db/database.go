@@ -37,7 +37,7 @@ func InitDB() (*sql.DB, error) {
 	Path = filepath.Join(dataDir, "data.db")
 
 	// Open database
-	db, err := sql.Open("sqlite", Path+"?_pragma=busy_timeout(5000)")
+	db, err := sql.Open("sqlite", Path+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)")
 	if err != nil {
 		return nil, fmt.Errorf("failed to open database: %w", err)
 	}

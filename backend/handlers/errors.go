@@ -29,6 +29,8 @@ func ErrorHandler(c *fiber.Ctx, err error) error {
 		errorCode = "UNAUTHORIZED"
 	case fiber.StatusForbidden:
 		errorCode = "FORBIDDEN"
+	case fiber.StatusConflict:
+		errorCode = "CONFLICT"
 	case fiber.StatusUnprocessableEntity:
 		errorCode = "VALIDATION_ERROR"
 	}

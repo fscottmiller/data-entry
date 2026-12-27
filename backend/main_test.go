@@ -127,6 +127,52 @@ func TestRejectsCrossSiteAndForeignHostRequests(t *testing.T) {
 	}
 }
 
+func TestEmbeddedFrontend(t *testing.T) {
+	index, err := frontendFS.ReadFile("dist/frontend/index.html")
+	if err != nil {
+		t.Skip("build the frontend to test the embedded production files")
+	}
+	app := newApp()
+	for _, path := range []string{"/", "/objects/example"} {
+		code, raw := do(t, app, "GET", path, "")
+		if code != fiber.StatusOK || string(raw) != string(index) || !strings.Contains(string(raw), "<html") {
+			t.Fatalf("GET %s: expected the embedded HTML, got %d %s", path, code, raw)
+		}
+	}
+	code, raw := do(t, app, "GET", "/vite.svg", "")
+	if code != fiber.StatusOK || !strings.Contains(string(raw), "<svg") {
+		t.Errorf("GET /vite.svg: expected an embedded SVG, got %d %s", code, raw)
+	}
+	for _, path := range []string{"/api", "/api/unknown", "/API/unknown"} {
+		code, raw := do(t, app, "GET", path, "")
+		var response apiResponse
+		if code != fiber.StatusNotFound || json.Unmarshal(raw, &response) != nil ||
+			response.Error == nil || response.Error.Code != "NOT_FOUND" {
+			t.Errorf("GET %s: expected JSON 404, got %d %s", path, code, raw)
+		}
+	}
+}
+
+func TestEmbeddedFrontendOrigins(t *testing.T) {
+	app := setup(t)
+	for _, host := range []string{"localhost:8080", "127.0.0.1:8080"} {
+		body := jsonBody(map[string]string{"name": host, "schema": taskSchema})
+		code, raw := do(t, app, "POST", "/api/schemas", body, func(r *http.Request) {
+			r.Host = host
+			r.Header.Set("Origin", "http://"+host)
+		})
+		if code != fiber.StatusCreated {
+			t.Errorf("same-origin POST to %s: got %d %s, want 201", host, code, raw)
+		}
+	}
+	code, _ := do(t, app, "POST", "/api/schemas", "{}", func(r *http.Request) {
+		r.Header.Set("Origin", "http://127.0.0.1:8080")
+	})
+	if code != fiber.StatusForbidden {
+		t.Errorf("mismatched loopback origin: got %d, want 403", code)
+	}
+}
+
 func TestDBFileImportEndpointRemoved(t *testing.T) {
 	app := setup(t)
 	if code, _ := do(t, app, "POST", "/api/import/db", "garbage"); code != fiber.StatusNotFound {
@@ -231,5 +277,60 @@ func TestUpdateMissingReturns404(t *testing.T) {
 	}
 	if code, _ := do(t, app, "PUT", "/api/schemas/missing", jsonBody(map[string]string{"name": "Z", "schema": "{}"})); code != fiber.StatusNotFound {
 		t.Errorf("PUT missing schema: got %d, want 404", code)
+	}
+}
+
+func TestDeleteSchemaWithSoftDeletedObject(t *testing.T) {
+	app := setup(t)
+	schemaID := createSchema(t, app)
+	code, objectID := createObject(t, app, schemaID, "first")
+	if code != fiber.StatusCreated {
+		t.Fatalf("create object: got %d, want 201", code)
+	}
+	if code, raw := do(t, app, "DELETE", "/api/objects/"+objectID, ""); code != fiber.StatusOK {
+		t.Fatalf("delete object: %d %s", code, raw)
+	}
+	if count(t, app, "/api/schemas/"+schemaID+"/objects") != 0 {
+		t.Fatal("expected no active objects")
+	}
+	if code, raw := do(t, app, "DELETE", "/api/schemas/"+schemaID, ""); code != fiber.StatusBadRequest {
+		t.Fatalf("delete referenced schema: got %d %s, want 400", code, raw)
+	}
+	var kept int
+	err := db.DB.QueryRow(`
+		SELECT count(*) FROM objects o JOIN schemas s ON o.schema_id = s.id
+		WHERE o.id = ? AND s.id = ? AND o.deleted_at IS NOT NULL
+	`, objectID, schemaID).Scan(&kept)
+	if err != nil || kept != 1 {
+		t.Fatalf("expected the soft-deleted object and its schema to remain, got %d: %v", kept, err)
+	}
+}
+
+func TestDuplicateSchemaNameReturnsConflict(t *testing.T) {
+	app := setup(t)
+	firstID := createSchema(t, app)
+	other := jsonBody(map[string]string{"name": "Other", "schema": taskSchema})
+	code, raw := do(t, app, "POST", "/api/schemas", other)
+	if code != fiber.StatusCreated {
+		t.Fatalf("create schema: %d %s", code, raw)
+	}
+	secondID := data[struct{ ID string }](t, raw).ID
+	duplicate := jsonBody(map[string]string{"name": "Task", "schema": taskSchema})
+	for _, req := range []struct{ method, path string }{
+		{"POST", "/api/schemas"},
+		{"PUT", "/api/schemas/" + secondID},
+	} {
+		code, raw := do(t, app, req.method, req.path, duplicate)
+		var response apiResponse
+		if code != fiber.StatusConflict || json.Unmarshal(raw, &response) != nil ||
+			response.Error == nil || response.Error.Code != "CONFLICT" {
+			t.Errorf("%s %s: expected JSON 409, got %d %s", req.method, req.path, code, raw)
+		}
+	}
+	if count(t, app, "/api/schemas") != 2 {
+		t.Error("expected exactly two schemas after conflicts")
+	}
+	if code, raw := do(t, app, "PUT", "/api/schemas/"+firstID, duplicate); code != fiber.StatusOK {
+		t.Errorf("update without renaming: got %d %s, want 200", code, raw)
 	}
 }

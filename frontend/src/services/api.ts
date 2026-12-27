@@ -3,7 +3,7 @@ import type { APIResponse } from '../types/api';
 import type { Schema, SchemaInput } from '../types/schema';
 import type { DataObject, ObjectInput } from '../types/object';
 
-const API_BASE_URL = 'http://localhost:8080/api';
+const API_BASE_URL = import.meta.env.DEV ? 'http://localhost:8080/api' : '/api';
 
 const api = axios.create({
   baseURL: API_BASE_URL,

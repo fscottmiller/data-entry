@@ -58,6 +58,9 @@ func CreateSchema(c *fiber.Ctx) error {
 	}
 
 	schema, err := db.CreateSchema(input)
+	if errors.Is(err, db.ErrConflict) {
+		return fiber.NewError(fiber.StatusConflict, db.ErrConflict.Error())
+	}
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(models.NewErrorResponse(
 			"DATABASE_ERROR",
@@ -94,6 +97,9 @@ func UpdateSchema(c *fiber.Ctx) error {
 	// For now, just update the schema
 
 	schema, err := db.UpdateSchema(id, input)
+	if errors.Is(err, db.ErrConflict) {
+		return fiber.NewError(fiber.StatusConflict, db.ErrConflict.Error())
+	}
 	if errors.Is(err, db.ErrNotFound) {
 		return c.Status(fiber.StatusNotFound).JSON(models.NewErrorResponse(
 			"NOT_FOUND",

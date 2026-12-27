@@ -222,25 +222,11 @@ cd frontend
 npm run build
 ```
 
-Output: `frontend/dist/` directory
+Output: `backend/dist/frontend/` directory
 
 ### Embed Frontend in Go Binary
 
-The Go binary is configured to serve the frontend in production mode.
-
-**Update `backend/main.go`** (future enhancement):
-
-```go
-import "embed"
-
-//go:embed frontend/dist/*
-var frontendFS embed.FS
-
-// Serve frontend
-app.Use("/", filesystem.New(filesystem.Config{
-    Root: http.FS(frontendFS),
-}))
-```
+Build the frontend first. The Go build embeds those files and serves them at `/`.
 
 ### Build Backend
 
