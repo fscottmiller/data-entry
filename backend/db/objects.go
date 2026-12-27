@@ -13,7 +13,7 @@ import (
 // CreateObject creates a new object
 func CreateObject(input models.ObjectInput) (*models.Object, error) {
 	id := uuid.New().String()
-	now := time.Now()
+	now := time.Now().UTC()
 
 	object := &models.Object{
 		ID:        id,
@@ -116,29 +116,25 @@ func ListObjects(schemaID string) ([]models.Object, error) {
 
 // UpdateObject updates an existing object
 func UpdateObject(id string, input models.ObjectInput) (*models.Object, error) {
-	// Get current object to increment version
-	current, err := GetObject(id)
-	if err != nil {
-		return nil, err
-	}
-
-	now := time.Now()
-	object := &models.Object{
-		ID:        id,
-		SchemaID:  input.SchemaID,
-		Data:      input.Data,
-		CreatedAt: current.CreatedAt,
-		UpdatedAt: now,
-		Version:   current.Version + 1,
-	}
-
+	object := &models.Object{}
 	query := `
 		UPDATE objects
-		SET schema_id = ?, data = ?, updated_at = ?, version = ?
+		SET schema_id = ?, data = ?, updated_at = ?, version = version + 1
 		WHERE id = ? AND deleted_at IS NULL
+		RETURNING id, schema_id, data, created_at, updated_at, version
 	`
 
-	_, err = DB.Exec(query, object.SchemaID, object.Data, object.UpdatedAt, object.Version, id)
+	err := DB.QueryRow(query, input.SchemaID, input.Data, time.Now().UTC(), id).Scan(
+		&object.ID,
+		&object.SchemaID,
+		&object.Data,
+		&object.CreatedAt,
+		&object.UpdatedAt,
+		&object.Version,
+	)
+	if err == sql.ErrNoRows {
+		return nil, ErrNotFound
+	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to update object: %w", err)
 	}
@@ -158,7 +154,7 @@ func DeleteObject(id string) error {
 		return fmt.Errorf("cannot delete object: %d objects reference this object", refs.ReferenceCount)
 	}
 
-	now := time.Now()
+	now := time.Now().UTC()
 	query := `UPDATE objects SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL`
 	result, err := DB.Exec(query, now, id)
 	if err != nil {
@@ -285,7 +281,7 @@ func ExportAllData() (*models.ExportData, error) {
 		return nil, fmt.Errorf("failed to export objects: %w", err)
 	}
 
-	return &models.ExportData{Schemas: schemas, Objects: objects, ExportedAt: time.Now()}, nil
+	return &models.ExportData{Schemas: schemas, Objects: objects, ExportedAt: time.Now().UTC()}, nil
 }
 
 // ImportData atomically imports schemas and objects, skipping rows whose ID already
@@ -297,12 +293,12 @@ func ImportData(data models.ExportData) (int, int, error) {
 	}
 	defer tx.Rollback()
 
-	now := time.Now()
+	now := time.Now().UTC()
 	orNow := func(t time.Time) time.Time {
 		if t.IsZero() {
 			return now
 		}
-		return t
+		return t.UTC()
 	}
 	insert := func(query string, args ...any) (int, error) {
 		res, err := tx.Exec(query, args...)
@@ -337,10 +333,15 @@ func ImportData(data models.ExportData) (int, int, error) {
 		if o.ID == "" || !schemaExists || !json.Valid([]byte(o.Data)) {
 			return 0, 0, fmt.Errorf("%w: object %q needs an id, an existing schema_id and valid JSON data", ErrInvalidImport, o.ID)
 		}
+		deletedAt := o.DeletedAt
+		if deletedAt != nil {
+			utc := deletedAt.UTC()
+			deletedAt = &utc
+		}
 		n, err := insert(`
 			INSERT INTO objects (id, schema_id, data, created_at, updated_at, deleted_at, version)
 			VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
-			o.ID, o.SchemaID, o.Data, orNow(o.CreatedAt), orNow(o.UpdatedAt), o.DeletedAt, max(o.Version, 1))
+			o.ID, o.SchemaID, o.Data, orNow(o.CreatedAt), orNow(o.UpdatedAt), deletedAt, max(o.Version, 1))
 		if err != nil {
 			return 0, 0, fmt.Errorf("failed to import object %s: %w", o.ID, err)
 		}

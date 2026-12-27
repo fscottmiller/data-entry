@@ -28,7 +28,7 @@ func schemaWriteError(err error) error {
 // CreateSchema creates a new schema
 func CreateSchema(input models.SchemaInput) (*models.Schema, error) {
 	id := uuid.New().String()
-	now := time.Now()
+	now := time.Now().UTC()
 
 	schema := &models.Schema{
 		ID:        id,
@@ -121,29 +121,25 @@ func ListSchemas() ([]models.Schema, error) {
 
 // UpdateSchema updates an existing schema
 func UpdateSchema(id string, input models.SchemaInput) (*models.Schema, error) {
-	// Get current schema to increment version
-	current, err := GetSchema(id)
-	if err != nil {
-		return nil, err
-	}
-
-	now := time.Now()
-	schema := &models.Schema{
-		ID:        id,
-		Name:      input.Name,
-		Schema:    input.Schema,
-		CreatedAt: current.CreatedAt,
-		UpdatedAt: now,
-		Version:   current.Version + 1,
-	}
-
+	schema := &models.Schema{}
 	query := `
 		UPDATE schemas
-		SET name = ?, schema = ?, updated_at = ?, version = ?
+		SET name = ?, schema = ?, updated_at = ?, version = version + 1
 		WHERE id = ?
+		RETURNING id, name, schema, created_at, updated_at, version
 	`
 
-	_, err = DB.Exec(query, schema.Name, schema.Schema, schema.UpdatedAt, schema.Version, id)
+	err := DB.QueryRow(query, input.Name, input.Schema, time.Now().UTC(), id).Scan(
+		&schema.ID,
+		&schema.Name,
+		&schema.Schema,
+		&schema.CreatedAt,
+		&schema.UpdatedAt,
+		&schema.Version,
+	)
+	if err == sql.ErrNoRows {
+		return nil, ErrNotFound
+	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to update schema: %w", schemaWriteError(err))
 	}

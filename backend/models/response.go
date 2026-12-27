@@ -29,7 +29,7 @@ func NewSuccessResponse(data interface{}) APIResponse {
 		Success:   true,
 		Data:      data,
 		Error:     nil,
-		Timestamp: time.Now(),
+		Timestamp: time.Now().UTC(),
 	}
 }
 
@@ -43,6 +43,6 @@ func NewErrorResponse(code, message string, details []ValidationError) APIRespon
 			Message: message,
 			Details: details,
 		},
-		Timestamp: time.Now(),
+		Timestamp: time.Now().UTC(),
 	}
 }

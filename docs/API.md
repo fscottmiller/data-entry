@@ -54,7 +54,7 @@ JSON API responses use the envelope below. The SQLite file download returns a bi
 | `SCHEMA_NOT_FOUND` | Referenced schema does not exist at lookup |
 | `CONFLICT` | Duplicate schema name or foreign-key constraint violation |
 | `INVALID_IMPORT` | Incomplete or inconsistent import data |
-| `DELETE_FAILED` | Unable to delete (e.g., has references) |
+| `SCHEMA_IN_USE` | Cannot delete a schema that objects still use (returned as `409 CONFLICT`) |
 | `IMPORT_ERROR` | Import operation failed |
 | `EXPORT_ERROR` | Export operation failed |
 | `INTERNAL_ERROR` | Unexpected server error |
