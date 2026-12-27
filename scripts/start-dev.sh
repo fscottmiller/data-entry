@@ -15,7 +15,7 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 # Check if backend is already running
-if lsof -i :8080 > /dev/null 2>&1; then
+if lsof -i tcp:8080 -sTCP:LISTEN > /dev/null 2>&1; then
     echo "⚠️  Backend already running on port 8080"
 else
     echo -e "${BLUE}Starting backend...${NC}"
@@ -30,7 +30,7 @@ fi
 sleep 2
 
 # Check if frontend is already running
-if lsof -i :5173 > /dev/null 2>&1; then
+if lsof -i tcp:5173 -sTCP:LISTEN > /dev/null 2>&1; then
     echo "⚠️  Frontend already running on port 5173"
 else
     echo -e "${BLUE}Starting frontend...${NC}"

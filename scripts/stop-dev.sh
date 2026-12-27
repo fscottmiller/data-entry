@@ -14,7 +14,7 @@ GREEN='\033[0;32m'
 NC='\033[0m' # No Color
 
 # Stop backend (port 8080)
-BACKEND_PIDS=$(lsof -ti :8080)
+BACKEND_PIDS=$(lsof -ti tcp:8080 -sTCP:LISTEN)
 if [ -n "$BACKEND_PIDS" ]; then
     echo -e "${RED}Stopping backend...${NC}"
     kill $BACKEND_PIDS 2>/dev/null
@@ -24,7 +24,7 @@ else
 fi
 
 # Stop frontend (port 5173)
-FRONTEND_PIDS=$(lsof -ti :5173)
+FRONTEND_PIDS=$(lsof -ti tcp:5173 -sTCP:LISTEN)
 if [ -n "$FRONTEND_PIDS" ]; then
     echo -e "${RED}Stopping frontend...${NC}"
     kill $FRONTEND_PIDS 2>/dev/null

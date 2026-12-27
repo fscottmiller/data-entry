@@ -626,7 +626,7 @@ GET /api/export
 POST /api/import
 ```
 
-**Description:** Imports schemas and objects from JSON. Skips items that already exist (by ID).
+**Description:** Atomically imports schemas and objects from JSON. Skips items that already exist (by ID), so re-importing is safe. Accepts either the raw payload below or the full response saved from `GET /api/export`.
 
 **Request Body:**
 
@@ -637,13 +637,17 @@ POST /api/import
 }
 ```
 
+Every schema needs an `id`, a `name` and a compilable JSON Schema; every object needs an `id`, an existing `schema_id` (in the database or the same payload) and valid JSON `data`. Otherwise nothing is imported.
+
 **Response:**
 
 ```json
 {
   "success": true,
   "data": {
-    "imported": true
+    "imported": true,
+    "schemas": 1,
+    "objects": 1
   },
   "error": null,
   "timestamp": "2025-11-25T10:30:00Z"
@@ -651,8 +655,9 @@ POST /api/import
 ```
 
 **Error Responses:**
-- `400 BAD_REQUEST`: Invalid JSON format
-- `500 IMPORT_ERROR`: Import failed (includes error message)
+- `400 INVALID_REQUEST`: Invalid JSON format
+- `400 INVALID_IMPORT`: A schema or object is incomplete or inconsistent
+- `500 IMPORT_ERROR`: Import failed
 
 ### Export Database File
 
@@ -667,40 +672,9 @@ GET /api/export/db
 - Content-Disposition: `attachment; filename="data-entry-app.db"`
 - Body: Binary SQLite file
 
-### Import Database File
+### Restoring a Database File
 
-```
-POST /api/import/db
-```
-
-**Description:** Uploads a SQLite database file. Creates backup of existing database.
-
-**Request:**
-- Content-Type: `multipart/form-data`
-- Form field: `file` (SQLite database file)
-
-**Response:**
-
-```json
-{
-  "success": true,
-  "data": {
-    "imported": true,
-    "message": "Database imported successfully. Server restart required."
-  },
-  "error": null,
-  "timestamp": "2025-11-25T10:30:00Z"
-}
-```
-
-**Notes:**
-- Server must be restarted for changes to take effect
-- Existing database is backed up to `~/.data-entry-app/data.db.backup`
-
-**Error Responses:**
-- `400 BAD_REQUEST`: No file uploaded
-- `400 INVALID_FILE`: File is not a valid SQLite database
-- `500 IMPORT_ERROR`: Import failed
+There is no upload endpoint: replacing the live SQLite file under a running server is unsafe. Stop the server, copy the file to `~/.data-entry-app/data.db`, and start it again.
 
 ---
 
@@ -726,6 +700,8 @@ Currently not implemented. Future enhancement.
 ## Authentication
 
 Currently not implemented. Future enhancement for multi-user support.
+
+Instead, the server listens on `127.0.0.1` only and returns `403` for requests whose `Host` is not `localhost`/`127.0.0.1` or whose `Origin` is not the dev frontend (`http://localhost:5173`). This blocks LAN access, cross-site request forgery and DNS rebinding.
 
 ---
 

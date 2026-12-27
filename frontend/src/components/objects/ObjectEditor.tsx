@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useSchemas } from '../../hooks/useSchemas';
 import { useCreateObject, useUpdateObject } from '../../hooks/useObjects';
 import DynamicForm from '../forms/DynamicForm';
@@ -20,12 +20,6 @@ export default function ObjectEditor({ object, schemaId, onClose }: ObjectEditor
 
   const createObject = useCreateObject();
   const updateObject = useUpdateObject();
-
-  useEffect(() => {
-    if (object) {
-      setSelectedSchemaId(object.schema_id);
-    }
-  }, [object]);
 
   const selectedSchema = schemas?.find((s) => s.id === selectedSchemaId);
 
@@ -135,6 +129,7 @@ export default function ObjectEditor({ object, schemaId, onClose }: ObjectEditor
 
         {parsedSchema ? (
           <DynamicForm
+            key={selectedSchemaId}
             schema={parsedSchema}
             initialData={initialData}
             onSubmit={handleSubmit}

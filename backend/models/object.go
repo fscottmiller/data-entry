@@ -35,3 +35,10 @@ type ReferenceList struct {
 	ReferenceCount int               `json:"reference_count"`
 	References     []ObjectReference `json:"references"`
 }
+
+// ExportData is the JSON backup format produced by GET /api/export and accepted by POST /api/import
+type ExportData struct {
+	Schemas    []Schema  `json:"schemas"`
+	Objects    []Object  `json:"objects"`
+	ExportedAt time.Time `json:"exported_at"`
+}

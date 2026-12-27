@@ -17,8 +17,8 @@ NC='\033[0m' # No Color
 
 # Check backend
 echo "Backend (port 8080):"
-if lsof -i :8080 > /dev/null 2>&1; then
-    BACKEND_PID=$(lsof -ti :8080)
+if lsof -i tcp:8080 -sTCP:LISTEN > /dev/null 2>&1; then
+    BACKEND_PID=$(lsof -ti tcp:8080 -sTCP:LISTEN)
     echo -e "  ${GREEN}● Running${NC} (PID: $BACKEND_PID)"
     echo "  URL: http://localhost:8080"
 else
@@ -29,8 +29,8 @@ echo ""
 
 # Check frontend
 echo "Frontend (port 5173):"
-if lsof -i :5173 > /dev/null 2>&1; then
-    FRONTEND_PID=$(lsof -ti :5173)
+if lsof -i tcp:5173 -sTCP:LISTEN > /dev/null 2>&1; then
+    FRONTEND_PID=$(lsof -ti tcp:5173 -sTCP:LISTEN)
     echo -e "  ${GREEN}● Running${NC} (PID: $FRONTEND_PID)"
     echo "  URL: http://localhost:5173"
 else

@@ -72,7 +72,7 @@ export default function NestedArrayField({
         return false;
       case 'array':
         return [];
-      case 'object':
+      case 'object': {
         const obj: any = {};
         if (schema.properties) {
           Object.keys(schema.properties).forEach((key) => {
@@ -80,6 +80,7 @@ export default function NestedArrayField({
           });
         }
         return obj;
+      }
       default:
         return null;
     }

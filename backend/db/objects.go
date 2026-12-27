@@ -57,7 +57,7 @@ func GetObject(id string) (*models.Object, error) {
 	)
 
 	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("object not found")
+		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to get object: %w", err)
@@ -171,7 +171,7 @@ func DeleteObject(id string) error {
 	}
 
 	if rows == 0 {
-		return fmt.Errorf("object not found")
+		return ErrNotFound
 	}
 
 	return nil
@@ -273,8 +273,8 @@ func GetObjectsBySchema(schemaID string) ([]models.Object, error) {
 	return ListObjects(schemaID)
 }
 
-// ExportAllData exports all schemas and objects as JSON
-func ExportAllData() (map[string]interface{}, error) {
+// ExportAllData exports all schemas and objects
+func ExportAllData() (*models.ExportData, error) {
 	schemas, err := ListSchemas()
 	if err != nil {
 		return nil, fmt.Errorf("failed to export schemas: %w", err)
@@ -285,108 +285,70 @@ func ExportAllData() (map[string]interface{}, error) {
 		return nil, fmt.Errorf("failed to export objects: %w", err)
 	}
 
-	export := map[string]interface{}{
-		"schemas": schemas,
-		"objects": objects,
-		"exported_at": time.Now(),
-	}
-
-	return export, nil
+	return &models.ExportData{Schemas: schemas, Objects: objects, ExportedAt: time.Now()}, nil
 }
 
-// ImportData imports schemas and objects from JSON
-func ImportData(data map[string]interface{}) error {
-	// Start transaction
+// ImportData atomically imports schemas and objects, skipping rows whose ID already
+// exists, and returns how many of each were inserted.
+func ImportData(data models.ExportData) (int, int, error) {
 	tx, err := DB.Begin()
 	if err != nil {
-		return fmt.Errorf("failed to begin transaction: %w", err)
+		return 0, 0, fmt.Errorf("failed to begin transaction: %w", err)
 	}
 	defer tx.Rollback()
 
-	// Import schemas
-	if schemasData, ok := data["schemas"].([]interface{}); ok {
-		for _, schemaData := range schemasData {
-			schemaMap, ok := schemaData.(map[string]interface{})
-			if !ok {
-				continue
-			}
-
-			// Check if schema already exists
-			if id, ok := schemaMap["id"].(string); ok {
-				existing, _ := GetSchema(id)
-				if existing != nil {
-					continue // Skip if already exists
-				}
-			}
-
-			// Insert schema
-			query := `
-				INSERT INTO schemas (id, name, schema, created_at, updated_at, version)
-				VALUES (?, ?, ?, ?, ?, ?)
-			`
-			_, err := tx.Exec(query,
-				schemaMap["id"],
-				schemaMap["name"],
-				schemaMap["schema"],
-				schemaMap["created_at"],
-				schemaMap["updated_at"],
-				schemaMap["version"],
-			)
-			if err != nil {
-				return fmt.Errorf("failed to import schema: %w", err)
-			}
+	now := time.Now()
+	orNow := func(t time.Time) time.Time {
+		if t.IsZero() {
+			return now
 		}
+		return t
+	}
+	insert := func(query string, args ...any) (int, error) {
+		res, err := tx.Exec(query, args...)
+		if err != nil {
+			return 0, err
+		}
+		n, err := res.RowsAffected()
+		return int(n), err
 	}
 
-	// Import objects
-	if objectsData, ok := data["objects"].([]interface{}); ok {
-		for _, objectData := range objectsData {
-			objectMap, ok := objectData.(map[string]interface{})
-			if !ok {
-				continue
-			}
-
-			// Check if object already exists
-			if id, ok := objectMap["id"].(string); ok {
-				existing, _ := GetObject(id)
-				if existing != nil {
-					continue // Skip if already exists
-				}
-			}
-
-			// Insert object
-			query := `
-				INSERT INTO objects (id, schema_id, data, created_at, updated_at, deleted_at, version)
-				VALUES (?, ?, ?, ?, ?, ?, ?)
-			`
-			_, err := tx.Exec(query,
-				objectMap["id"],
-				objectMap["schema_id"],
-				objectMap["data"],
-				objectMap["created_at"],
-				objectMap["updated_at"],
-				objectMap["deleted_at"],
-				objectMap["version"],
-			)
-			if err != nil {
-				return fmt.Errorf("failed to import object: %w", err)
-			}
+	schemas := 0
+	for _, s := range data.Schemas {
+		if s.ID == "" {
+			return 0, 0, fmt.Errorf("%w: schema %q has no id", ErrInvalidImport, s.Name)
 		}
+		n, err := insert(`
+			INSERT INTO schemas (id, name, schema, created_at, updated_at, version)
+			VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+			s.ID, s.Name, s.Schema, orNow(s.CreatedAt), orNow(s.UpdatedAt), max(s.Version, 1))
+		if err != nil {
+			return 0, 0, fmt.Errorf("failed to import schema %s: %w", s.ID, err)
+		}
+		schemas += n
 	}
 
-	// Commit transaction
+	objects := 0
+	for _, o := range data.Objects {
+		var schemaExists bool
+		if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM schemas WHERE id = ?)`, o.SchemaID).Scan(&schemaExists); err != nil {
+			return 0, 0, fmt.Errorf("failed to look up schema %s: %w", o.SchemaID, err)
+		}
+		if o.ID == "" || !schemaExists || !json.Valid([]byte(o.Data)) {
+			return 0, 0, fmt.Errorf("%w: object %q needs an id, an existing schema_id and valid JSON data", ErrInvalidImport, o.ID)
+		}
+		n, err := insert(`
+			INSERT INTO objects (id, schema_id, data, created_at, updated_at, deleted_at, version)
+			VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+			o.ID, o.SchemaID, o.Data, orNow(o.CreatedAt), orNow(o.UpdatedAt), o.DeletedAt, max(o.Version, 1))
+		if err != nil {
+			return 0, 0, fmt.Errorf("failed to import object %s: %w", o.ID, err)
+		}
+		objects += n
+	}
+
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("failed to commit transaction: %w", err)
+		return 0, 0, fmt.Errorf("failed to commit transaction: %w", err)
 	}
-
-	return nil
-}
-
-// ValidateObjectData validates that the object data is valid JSON
-func ValidateObjectData(data string) error {
-	var js json.RawMessage
-	if err := json.Unmarshal([]byte(data), &js); err != nil {
-		return fmt.Errorf("invalid JSON: %w", err)
-	}
-	return nil
+	return schemas, objects, nil
 }

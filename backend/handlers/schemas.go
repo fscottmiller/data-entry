@@ -3,6 +3,7 @@ package handlers
 import (
 	"data-entry-app/db"
 	"data-entry-app/models"
+	"errors"
 
 	"github.com/gofiber/fiber/v2"
 )
@@ -48,17 +49,11 @@ func CreateSchema(c *fiber.Ctx) error {
 		))
 	}
 
-	// Validate that the schema is valid JSON
-	if err := db.ValidateObjectData(input.Schema); err != nil {
+	if verr := invalidSchemaInput(input); verr != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(models.NewErrorResponse(
 			"INVALID_SCHEMA",
-			"Schema must be valid JSON",
-			[]models.ValidationError{
-				{
-					Field:   "schema",
-					Message: err.Error(),
-				},
-			},
+			verr.Message,
+			[]models.ValidationError{*verr},
 		))
 	}
 
@@ -87,17 +82,11 @@ func UpdateSchema(c *fiber.Ctx) error {
 		))
 	}
 
-	// Validate that the schema is valid JSON
-	if err := db.ValidateObjectData(input.Schema); err != nil {
+	if verr := invalidSchemaInput(input); verr != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(models.NewErrorResponse(
 			"INVALID_SCHEMA",
-			"Schema must be valid JSON",
-			[]models.ValidationError{
-				{
-					Field:   "schema",
-					Message: err.Error(),
-				},
-			},
+			verr.Message,
+			[]models.ValidationError{*verr},
 		))
 	}
 
@@ -105,6 +94,13 @@ func UpdateSchema(c *fiber.Ctx) error {
 	// For now, just update the schema
 
 	schema, err := db.UpdateSchema(id, input)
+	if errors.Is(err, db.ErrNotFound) {
+		return c.Status(fiber.StatusNotFound).JSON(models.NewErrorResponse(
+			"NOT_FOUND",
+			"Schema not found",
+			nil,
+		))
+	}
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(models.NewErrorResponse(
 			"DATABASE_ERROR",
@@ -122,7 +118,7 @@ func DeleteSchema(c *fiber.Ctx) error {
 
 	err := db.DeleteSchema(id)
 	if err != nil {
-		if err.Error() == "schema not found" {
+		if errors.Is(err, db.ErrNotFound) {
 			return c.Status(fiber.StatusNotFound).JSON(models.NewErrorResponse(
 				"NOT_FOUND",
 				"Schema not found",

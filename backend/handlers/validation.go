@@ -1,10 +1,12 @@
 package handlers
 
 import (
-	"bytes"
 	"data-entry-app/db"
 	"data-entry-app/models"
 	"encoding/json"
+	"fmt"
+	"io"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/santhosh-tekuri/jsonschema/v5"
@@ -60,15 +62,33 @@ func ValidateObject(c *fiber.Ctx) error {
 	}))
 }
 
-// validateAgainstSchema validates JSON data against a JSON Schema
-func validateAgainstSchema(schemaStr, dataStr string) ([]models.ValidationError, error) {
-	// Parse schema
+// compileSchema compiles a JSON Schema document. Loading external $ref URLs is
+// disabled so a schema cannot make the server read local files.
+func compileSchema(schemaStr string) (*jsonschema.Schema, error) {
 	compiler := jsonschema.NewCompiler()
-	if err := compiler.AddResource("schema.json", bytes.NewReader([]byte(schemaStr))); err != nil {
+	compiler.LoadURL = func(url string) (io.ReadCloser, error) {
+		return nil, fmt.Errorf("external $ref %q is not allowed", url)
+	}
+	if err := compiler.AddResource("schema.json", strings.NewReader(schemaStr)); err != nil {
 		return nil, err
 	}
+	return compiler.Compile("schema.json")
+}
 
-	schema, err := compiler.Compile("schema.json")
+// invalidSchemaInput reports why a schema cannot be saved, or nil if it is valid.
+func invalidSchemaInput(input models.SchemaInput) *models.ValidationError {
+	if strings.TrimSpace(input.Name) == "" {
+		return &models.ValidationError{Field: "name", Message: "Name is required"}
+	}
+	if _, err := compileSchema(input.Schema); err != nil {
+		return &models.ValidationError{Field: "schema", Message: "Invalid JSON Schema: " + err.Error()}
+	}
+	return nil
+}
+
+// validateAgainstSchema validates JSON data against a JSON Schema
+func validateAgainstSchema(schemaStr, dataStr string) ([]models.ValidationError, error) {
+	schema, err := compileSchema(schemaStr)
 	if err != nil {
 		return nil, err
 	}

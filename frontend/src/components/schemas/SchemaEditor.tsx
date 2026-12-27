@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useCreateSchema, useUpdateSchema } from '../../hooks/useSchemas';
 import type { Schema } from '../../types/schema';
 
@@ -15,18 +15,11 @@ export default function SchemaEditor({ schema, onClose }: SchemaEditorProps) {
   const createSchema = useCreateSchema();
   const updateSchema = useUpdateSchema();
 
-  useEffect(() => {
-    if (schema) {
-      setName(schema.name);
-      setSchemaText(schema.schema);
-    }
-  }, [schema]);
-
   const validateJSON = (text: string): boolean => {
     try {
       JSON.parse(text);
       return true;
-    } catch (e) {
+    } catch {
       return false;
     }
   };
@@ -69,7 +62,7 @@ export default function SchemaEditor({ schema, onClose }: SchemaEditorProps) {
       const parsed = JSON.parse(schemaText);
       setSchemaText(JSON.stringify(parsed, null, 2));
       setError(null);
-    } catch (e) {
+    } catch {
       setError('Invalid JSON - cannot format');
     }
   };

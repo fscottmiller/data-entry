@@ -4,6 +4,7 @@ import (
 	"data-entry-app/db"
 	"data-entry-app/handlers"
 	"log"
+	"net"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
@@ -19,6 +20,34 @@ func main() {
 	}
 	defer database.Close()
 
+	// Start server
+	addr := "127.0.0.1:8080"
+	log.Printf("Server starting on %s", addr)
+	if err := newApp().Listen(addr); err != nil {
+		log.Fatalf("Failed to start server: %v", err)
+	}
+}
+
+// devOrigin is the Vite dev server, the only browser origin allowed to call the API.
+const devOrigin = "http://localhost:5173"
+
+// localOnly blocks cross-site requests (CSRF via simple form/multipart POSTs, which
+// CORS does not stop) and DNS-rebinding requests whose Host is not loopback.
+func localOnly(c *fiber.Ctx) error {
+	host := string(c.Request().Host())
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	if host != "localhost" && host != "127.0.0.1" {
+		return fiber.NewError(fiber.StatusForbidden, "Forbidden host")
+	}
+	if origin := c.Get(fiber.HeaderOrigin); origin != "" && origin != devOrigin {
+		return fiber.NewError(fiber.StatusForbidden, "Forbidden origin")
+	}
+	return c.Next()
+}
+
+func newApp() *fiber.App {
 	// Create Fiber app
 	app := fiber.New(fiber.Config{
 		ErrorHandler: handlers.ErrorHandler,
@@ -28,10 +57,11 @@ func main() {
 	app.Use(recover.New())
 	app.Use(logger.New())
 	app.Use(cors.New(cors.Config{
-		AllowOrigins: "http://localhost:5173", // Vite dev server
+		AllowOrigins: devOrigin,
 		AllowHeaders: "Origin, Content-Type, Accept",
 		AllowMethods: "GET, POST, PUT, DELETE, OPTIONS",
 	}))
+	app.Use(localOnly)
 
 	// API routes
 	api := app.Group("/api")
@@ -59,12 +89,6 @@ func main() {
 	api.Get("/export", handlers.ExportDatabase)
 	api.Post("/import", handlers.ImportDatabase)
 	api.Get("/export/db", handlers.ExportDBFile)
-	api.Post("/import/db", handlers.ImportDBFile)
 
-	// Start server
-	port := ":8080"
-	log.Printf("Server starting on port %s", port)
-	if err := app.Listen(port); err != nil {
-		log.Fatalf("Failed to start server: %v", err)
-	}
+	return app
 }

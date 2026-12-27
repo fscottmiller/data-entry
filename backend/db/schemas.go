@@ -56,7 +56,7 @@ func GetSchema(id string) (*models.Schema, error) {
 	)
 
 	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("schema not found")
+		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to get schema: %w", err)
@@ -159,7 +159,7 @@ func DeleteSchema(id string) error {
 	}
 
 	if rows == 0 {
-		return fmt.Errorf("schema not found")
+		return ErrNotFound
 	}
 
 	return nil

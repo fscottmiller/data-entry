@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import FieldRenderer from './FieldRenderer';
 import type { ParsedSchema } from '../../types/schema';
 
@@ -19,12 +19,6 @@ export default function DynamicForm({
 }: DynamicFormProps) {
   const [formData, setFormData] = useState<any>(initialData || {});
   const [errors, setErrors] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    if (initialData) {
-      setFormData(initialData);
-    }
-  }, [initialData]);
 
   const handleFieldChange = (fieldName: string, value: any) => {
     setFormData((prev: any) => ({
