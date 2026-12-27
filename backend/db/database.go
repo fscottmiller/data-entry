@@ -2,6 +2,7 @@ package db
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +11,15 @@ import (
 )
 
 var DB *sql.DB
+
+// Path is the on-disk location of the SQLite database, set by InitDB.
+var Path string
+
+// ErrNotFound is returned when a schema or object does not exist.
+var ErrNotFound = errors.New("not found")
+
+// ErrInvalidImport is returned when import data is incomplete or inconsistent.
+var ErrInvalidImport = errors.New("invalid import")
 
 // InitDB initializes the SQLite database
 func InitDB() (*sql.DB, error) {
@@ -24,13 +34,16 @@ func InitDB() (*sql.DB, error) {
 		return nil, fmt.Errorf("failed to create data directory: %w", err)
 	}
 
-	dbPath := filepath.Join(dataDir, "data.db")
+	Path = filepath.Join(dataDir, "data.db")
 
 	// Open database
-	db, err := sql.Open("sqlite", dbPath)
+	db, err := sql.Open("sqlite", Path+"?_pragma=busy_timeout(5000)")
 	if err != nil {
 		return nil, fmt.Errorf("failed to open database: %w", err)
 	}
+	// SQLite allows one writer; a single connection serializes access instead of
+	// failing concurrent requests with SQLITE_BUSY.
+	db.SetMaxOpenConns(1)
 
 	// Test connection
 	if err := db.Ping(); err != nil {

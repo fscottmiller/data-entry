@@ -3,7 +3,8 @@ package handlers
 import (
 	"data-entry-app/db"
 	"data-entry-app/models"
-	"io"
+	"encoding/json"
+	"errors"
 	"os"
 
 	"github.com/gofiber/fiber/v2"
@@ -134,6 +135,13 @@ func UpdateObject(c *fiber.Ctx) error {
 	}
 
 	object, err := db.UpdateObject(id, input)
+	if errors.Is(err, db.ErrNotFound) {
+		return c.Status(fiber.StatusNotFound).JSON(models.NewErrorResponse(
+			"NOT_FOUND",
+			"Object not found",
+			nil,
+		))
+	}
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(models.NewErrorResponse(
 			"DATABASE_ERROR",
@@ -151,7 +159,7 @@ func DeleteObject(c *fiber.Ctx) error {
 
 	err := db.DeleteObject(id)
 	if err != nil {
-		if err.Error() == "object not found" {
+		if errors.Is(err, db.ErrNotFound) {
 			return c.Status(fiber.StatusNotFound).JSON(models.NewErrorResponse(
 				"NOT_FOUND",
 				"Object not found",
@@ -212,43 +220,60 @@ func ExportDatabase(c *fiber.Ctx) error {
 
 // ImportDatabase imports data from JSON
 func ImportDatabase(c *fiber.Ctx) error {
-	var data map[string]interface{}
-	if err := c.BodyParser(&data); err != nil {
+	// Accept both the raw payload and the response envelope written by GET /api/export.
+	var body struct {
+		models.ExportData
+		Data *models.ExportData `json:"data"`
+	}
+	if err := json.Unmarshal(c.Body(), &body); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(models.NewErrorResponse(
 			"INVALID_REQUEST",
 			"Invalid request body",
 			nil,
 		))
 	}
+	data := body.ExportData
+	if body.Data != nil {
+		data = *body.Data
+	}
 
-	if err := db.ImportData(data); err != nil {
+	for _, s := range data.Schemas {
+		if verr := invalidSchemaInput(models.SchemaInput{Name: s.Name, Schema: s.Schema}); verr != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(models.NewErrorResponse(
+				"INVALID_IMPORT",
+				"Schema "+s.ID+": "+verr.Message,
+				nil,
+			))
+		}
+	}
+
+	schemas, objects, err := db.ImportData(data)
+	if errors.Is(err, db.ErrInvalidImport) {
+		return c.Status(fiber.StatusBadRequest).JSON(models.NewErrorResponse(
+			"INVALID_IMPORT",
+			err.Error(),
+			nil,
+		))
+	}
+	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(models.NewErrorResponse(
 			"IMPORT_ERROR",
-			"Failed to import database: "+err.Error(),
+			"Failed to import database",
 			nil,
 		))
 	}
 
 	return c.JSON(models.NewSuccessResponse(map[string]interface{}{
 		"imported": true,
+		"schemas":  schemas,
+		"objects":  objects,
 	}))
 }
 
 // ExportDBFile exports the SQLite database file
 func ExportDBFile(c *fiber.Ctx) error {
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(models.NewErrorResponse(
-			"EXPORT_ERROR",
-			"Failed to get home directory",
-			nil,
-		))
-	}
-
-	dbPath := homeDir + "/.data-entry-app/data.db"
-
 	// Check if file exists
-	if _, err := os.Stat(dbPath); os.IsNotExist(err) {
+	if _, err := os.Stat(db.Path); os.IsNotExist(err) {
 		return c.Status(fiber.StatusNotFound).JSON(models.NewErrorResponse(
 			"NOT_FOUND",
 			"Database file not found",
@@ -256,103 +281,5 @@ func ExportDBFile(c *fiber.Ctx) error {
 		))
 	}
 
-	return c.Download(dbPath, "data-entry-app.db")
-}
-
-// ImportDBFile imports a SQLite database file
-func ImportDBFile(c *fiber.Ctx) error {
-	// Get uploaded file
-	file, err := c.FormFile("file")
-	if err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(models.NewErrorResponse(
-			"INVALID_REQUEST",
-			"No file uploaded",
-			nil,
-		))
-	}
-
-	// Save to temporary location first
-	tempPath := "/tmp/data-entry-import.db"
-	if err := c.SaveFile(file, tempPath); err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(models.NewErrorResponse(
-			"IMPORT_ERROR",
-			"Failed to save uploaded file",
-			nil,
-		))
-	}
-
-	// Verify it's a valid SQLite database
-	testDB, err := db.DB.Driver().Open(tempPath)
-	if err != nil {
-		os.Remove(tempPath)
-		return c.Status(fiber.StatusBadRequest).JSON(models.NewErrorResponse(
-			"INVALID_FILE",
-			"Uploaded file is not a valid SQLite database",
-			nil,
-		))
-	}
-	testDB.Close()
-
-	// Copy to actual location
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		os.Remove(tempPath)
-		return c.Status(fiber.StatusInternalServerError).JSON(models.NewErrorResponse(
-			"IMPORT_ERROR",
-			"Failed to get home directory",
-			nil,
-		))
-	}
-
-	dbPath := homeDir + "/.data-entry-app/data.db"
-
-	// Backup existing database
-	backupPath := homeDir + "/.data-entry-app/data.db.backup"
-	if _, err := os.Stat(dbPath); err == nil {
-		// Copy existing db to backup
-		srcFile, err := os.Open(dbPath)
-		if err != nil {
-			os.Remove(tempPath)
-			return c.Status(fiber.StatusInternalServerError).JSON(models.NewErrorResponse(
-				"IMPORT_ERROR",
-				"Failed to backup existing database",
-				nil,
-			))
-		}
-		defer srcFile.Close()
-
-		dstFile, err := os.Create(backupPath)
-		if err != nil {
-			os.Remove(tempPath)
-			return c.Status(fiber.StatusInternalServerError).JSON(models.NewErrorResponse(
-				"IMPORT_ERROR",
-				"Failed to create backup file",
-				nil,
-			))
-		}
-		defer dstFile.Close()
-
-		if _, err := io.Copy(dstFile, srcFile); err != nil {
-			os.Remove(tempPath)
-			return c.Status(fiber.StatusInternalServerError).JSON(models.NewErrorResponse(
-				"IMPORT_ERROR",
-				"Failed to backup database",
-				nil,
-			))
-		}
-	}
-
-	// Move temp file to actual location
-	if err := os.Rename(tempPath, dbPath); err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(models.NewErrorResponse(
-			"IMPORT_ERROR",
-			"Failed to import database file",
-			nil,
-		))
-	}
-
-	return c.JSON(models.NewSuccessResponse(map[string]interface{}{
-		"imported": true,
-		"message":  "Database imported successfully. Server restart required.",
-	}))
+	return c.Download(db.Path, "data-entry-app.db")
 }
