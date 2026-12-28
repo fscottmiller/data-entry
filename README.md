@@ -78,6 +78,17 @@ The database is stored at `~/.data-entry-app/data.db`. Stop the backend before r
 
 Backup writes a verified SQLite snapshot, replacing the destination if it exists. Restore replaces the local database only after verification. Restart the backend after the command finishes. The API also supports [JSON import/export and SQLite download](docs/API.md#importexport-endpoints).
 
+## Observability (optional)
+
+New Relic APM instrumentation is strictly opt-in. When `NEW_RELIC_LICENSE_KEY` is unset or empty, the agent does not start and makes no network calls.
+
+| Environment variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `NEW_RELIC_LICENSE_KEY` | Yes (to enable) | — | New Relic ingest license key |
+| `NEW_RELIC_APP_NAME` | No | `data-entry` | Application name reported to New Relic |
+
+When enabled, free-tier-safe defaults are enforced: log forwarding and Infinite Tracing are disabled, distributed tracing uses conservative event caps (200 transaction events, 200 span events, 100 custom events), raw SQL queries are not captured, and `Authorization`/`Cookie` headers and request bodies are excluded.
+
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
