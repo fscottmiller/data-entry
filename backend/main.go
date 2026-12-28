@@ -14,12 +14,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/fiber/v2/middleware/filesystem"
 	"github.com/gofiber/fiber/v2/middleware/logger"
 	"github.com/gofiber/fiber/v2/middleware/recover"
+	"github.com/newrelic/go-agent/v3/newrelic"
 )
 
 func main() {
@@ -37,10 +39,18 @@ func main() {
 	}
 	defer database.Close()
 
+	// Initialize opt-in New Relic APM (no-op when NEW_RELIC_LICENSE_KEY is unset)
+	nrApp, err := initNewRelic()
+	if err != nil {
+		log.Printf("New Relic APM disabled: %v", err)
+	} else if nrApp != nil {
+		defer nrApp.Shutdown(5 * time.Second)
+	}
+
 	// Start server
 	addr := "127.0.0.1:8080"
 	log.Printf("Server starting on %s", addr)
-	if err := newApp().Listen(addr); err != nil {
+	if err := newApp(nrApp).Listen(addr); err != nil {
 		log.Fatalf("Failed to start server: %v", err)
 	}
 }
@@ -85,7 +95,7 @@ func localOnly(c *fiber.Ctx) error {
 	return c.Next()
 }
 
-func newApp() *fiber.App {
+func newApp(nrApps ...*newrelic.Application) *fiber.App {
 	// Create Fiber app
 	app := fiber.New(fiber.Config{
 		ErrorHandler: handlers.ErrorHandler,
@@ -93,6 +103,9 @@ func newApp() *fiber.App {
 
 	// Middleware
 	app.Use(recover.New())
+	if len(nrApps) > 0 && nrApps[0] != nil {
+		app.Use(newRelicMiddleware(nrApps[0]))
+	}
 	app.Use(logger.New())
 	app.Use(cors.New(cors.Config{
 		AllowOrigins: devOrigin,
